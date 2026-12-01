@@ -295,11 +295,37 @@ const POSTS = [
     ],
   },
   {
-    slug: 'flowing-fists-reported',
+    slug: 'flowing-fists-confirmed',
     eyebrow: 'Set reveal',
-    label: 'Reported · Wargamer, 21 Oct 2026',
-    title: 'Flowing Fists is on the way.',
-    sub: 'Reported for 5 February 2027 in English. Not yet confirmed on pokemon.com.',
+    label: 'Confirmed · pokemon.com',
+    title: 'Flowing Fists lands 6 February 2027.',
+    sub: 'Mega Evolution—Flowing Fists, led by Mega Lucario Z ex. Over 110 cards, confirmed on 19 November.',
+    cta: {
+      title: 'Browse every set we hold.',
+      sub: 'holofolder.com/app/sets',
+      note: 'Free set checklists, no account needed. Flowing Fists isn’t in our catalogue yet. Link in bio.',
+    },
+    points: [
+      {
+        title: 'Out Saturday 6 February 2027',
+        body: 'The Pokémon Company confirmed the date on 19 November. From this set on, new expansions release on Saturdays.',
+      },
+      {
+        title: 'Mega Lucario Z ex leads it',
+        body: 'Flowing Fists brings Z Mega Evolution Pokémon to the card game for the first time, from the Mega Dimension DLC for Pokémon Legends: Z-A.',
+      },
+      {
+        title: 'Play it early',
+        body: 'Prerelease events start on 23 January 2027, and the set arrives in Pokémon TCG Live on 4 February.',
+      },
+    ],
+  },
+  {
+    slug: 'flowing-fists-dates',
+    eyebrow: 'Dates to know',
+    label: 'Confirmed · pokemon.com',
+    title: 'Flowing Fists: three dates.',
+    sub: 'Prereleases, Pokémon TCG Live and the shelves, all confirmed by The Pokémon Company.',
     cta: {
       title: 'Browse every set we hold.',
       sub: 'holofolder.com/app/sets',
@@ -307,16 +333,16 @@ const POSTS = [
     },
     points: [
       {
-        title: 'Reported for 5 February 2027',
-        body: 'Wargamer reported the English date in October 2026. When we checked on 16 November, pokemon.com had not confirmed it, so treat it as reported.',
+        title: '23 January: prereleases',
+        body: 'Play! Pokémon prerelease events at participating independent shops start on 23 January 2027.',
       },
       {
-        title: 'The English version of Aura Seeker',
-        body: 'Aura Seeker is reported for 27 November 2026 in Japan, with Mega Lucario Z ex as its headline card.',
+        title: '4 February: Pokémon TCG Live',
+        body: 'The set arrives in Pokémon TCG Live on iOS, Android, macOS and Windows two days before the shelves.',
       },
       {
-        title: 'No card list in our catalogue yet',
-        body: 'So this post shows no cards. Every set we do hold has a free checklist at holofolder.com/app/sets.',
+        title: '6 February: in shops',
+        body: 'Booster packs, Elite Trainer Boxes and collections, led by Mega Lucario Z ex.',
       },
     ],
   },
@@ -425,6 +451,51 @@ const INSPO = [
     slug: 'drawn-by-yuu-nishida',
     sub: 'Nine cards by Yuu Nishida, from Scorbunny and Morpeko to Dachsbun ex, Keldeo ex and Dawn.',
     standouts: [0, 4, 8],
+  },
+  {
+    slug: 'dojo',
+    sub: 'Timburr’s line from Black Bolt on top, Throh, Hitmontop and Sawk in the middle, then Mienfoo, Mienshao and Mega Hawlucha ex.',
+    standouts: [2, 4, 8],
+  },
+  {
+    slug: 'made-of-clay',
+    sub: 'Nine cards by Yuka Morii, from Rowlet, Torchic and Froakie to Magnemite, Aipom and Mimikyu.',
+    standouts: [1, 5, 8],
+  },
+  {
+    slug: 'bird-watching',
+    sub: 'Pidgey and Pidgeotto by Jerky, Starly, Rookidee and Flamigo, then Rowlet, Fletchinder, Bombirdier and Toucannon.',
+    standouts: [1, 5, 8],
+  },
+  {
+    slug: 'christmas-eve',
+    sub: 'Snover, Delibird and Cubchoo on top, Swinub, Eiscue and Beartic in the middle, then Snorunt, Snom and Cetitan.',
+    standouts: [1, 3, 6],
+  },
+  {
+    slug: 'volcano-trail',
+    sub: 'Numel, Ethan’s Magcargo and Heatmor, Larvesta, Volcarona and Turtonator, then Darumaka, Darmanitan and Infernape.',
+    standouts: [1, 4, 8],
+  },
+  {
+    slug: 'steel-works',
+    sub: 'Klink’s line, Pawniard, Bisharp and Cobalion from Black Bolt, then Ferroseed, Ferrothorn and Durant from White Flare.',
+    standouts: [2, 5, 7],
+  },
+  {
+    slug: 'sweet-dreams',
+    sub: 'Munna and Musharna, Woobat, Solosis, Duosion and Swoobat, then Gothita, Gothorita and Espurr.',
+    standouts: [1, 5, 8],
+  },
+  {
+    slug: 'thunderstorm',
+    sub: 'Blitzle, Zebstrika and Emolga, Tynamo’s line from Black Bolt, then Galvantula, Stunfisk and Zekrom ex.',
+    standouts: [1, 5, 8],
+  },
+  {
+    slug: 'lucario-through-the-eras',
+    sub: 'Riolu and Lucario three times: Diamond & Pearl in 2007, Furious Fists in 2014 and Mega Evolution in 2025.',
+    standouts: [2, 5, 8],
   },
 ];
 
