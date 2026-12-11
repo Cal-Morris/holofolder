@@ -149,12 +149,12 @@ See the skill [`adding-a-db-migration`](.agents/skills/adding-a-db-migration/SKI
 
 - **Ship small, scoped changes by default.** Unless Cal explicitly asks for local-only work, completing a small change includes committing it on its own branch, pushing the branch, opening a PR, and merging once CI and all required reviews pass. Run focused local checks when useful for the change; a full local test, build or e2e run is not required by default. Run the full e2e suite only when Cal explicitly asks for it. Continue through production deployment verification using the `release-and-deploy` skill. This is standing authorization for those steps; don't stop at "fixed locally" or ask for separate permission to commit, push, open the PR or merge. If a gate fails, fix failures within the task's scope or report the concrete blocker.
 - Vercel deploys `main` to production only. PR branches get **no preview deployment** (`git.deploymentEnabled` in `vercel.json`) to save build minutes; the **Typecheck** GitHub Actions check (typecheck, tests, lint and `bun run build`) is the merge gate. Run `vercel deploy` by hand if you need a preview URL.
-- The project is on the **Hobby plan**, which has a daily deployment limit. Every merge costs a deploy. So:
+- The project is on the **Pro plan** ($20 a month, which includes $20 of usage credit). Every merge costs a production build, and build minutes and stored deployments are billed against that credit; old deployments expire after 2 weeks (production, last 10 kept) or 1 week (everything else). A team Spend Management budget pauses all projects once on-demand spend passes $10, so a runaway month takes the app offline rather than running up the bill. So:
   - **push once per PR after any focused checks the change needs**
   - don't push "retry" commits
   - only rebase when GitHub says the branch is out of date or conflicting
   - merge one PR at a time
-- If the production deploy of `main` hits "Deployment rate limited" or an exhausted build/deployment quota, the merge is **merged, deployment pending**. After the limit resets, deploy the latest `main` and verify its production deployment; don't redeploy an older head.
+- If the production deploy of `main` hits "Deployment rate limited", an exhausted build/deployment quota or a spend-budget pause, the merge is **merged, deployment pending**. After the limit resets, deploy the latest `main` and verify its production deployment; don't redeploy an older head.
 - GitHub Actions runs full-repo typechecking, unit tests, the lint warning ratchet and a production build in the existing **Typecheck** workflow. Vercel skips its duplicate type check on production builds. Don't add other workflows unless the owner asks.
 
 See the skill [`release-and-deploy`](.agents/skills/release-and-deploy/SKILL.md).
@@ -256,7 +256,7 @@ UI craft skills from [Emil Kowalski](.agents/skills/EMIL-SOURCE.md) are vendored
 | [release-posts-and-changelog](.agents/skills/release-posts-and-changelog/SKILL.md) | Shipped feature blocks: CMS blog posts and visible changelog                                                                                 |
 | [framer-feature-updates](.agents/skills/framer-feature-updates/SKILL.md)           | Shipped feature blocks: current Framer feature pages and production publication                                                              |
 | [growth-loop](.agents/skills/growth-loop/SKILL.md)                                 | Weekly marketing and user growth: scoreboard, SEO pages and fixes, social drafts and queue, human-only community prep (plan in `marketing/`) |
-| [release-and-deploy](.agents/skills/release-and-deploy/SKILL.md)                   | Opening, checking and merging PRs on the Hobby plan                                                                                          |
+| [release-and-deploy](.agents/skills/release-and-deploy/SKILL.md)                   | Opening, checking and merging PRs on the Pro plan                                                                                            |
 | [nextjs-conventions](.agents/skills/nextjs-conventions/SKILL.md)                   | Adding or changing pages, layouts, `proxy.ts`, `next.config` or heavy client dependencies (static shells, getClaims, first-load JS)          |
 
 <!-- BEGIN:nextjs-agent-rules -->
