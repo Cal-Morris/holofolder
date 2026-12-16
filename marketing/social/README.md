@@ -26,9 +26,9 @@ Add an entry to `POSTS` with the blog post's slug, a cover (eyebrow, title, sub 
 
 ## Binder inspiration series
 
-A weekly themed nine-pocket page (a type, an evolution line, an artist, a region, a mood or a trainer), posted to Instagram, TikTok and X. Every theme is a real showcase binder anyone can open at `holofolder.com/@showcase/<slug>`, with a matching item in the Framer Collections CMS. The page slide is the 3 × 3 page filling the frame like a photo of a real binder page, over a blurred copy of its own cards, with only a small theme and holofolder.com line and "Not affiliated with The Pokémon Company" underneath. The theme title goes in the caption. Instagram (as a taller 3:4 1080×1440 carousel) and TikTok get the page and close-ups of three standout pockets, X gets the page beside the theme line, and a 900×900 square goes to the Collections item.
+A themed nine-pocket page (a type, an evolution line, an artist, a region, a mood or a trainer), posted to Instagram, TikTok and X. Every theme is a real showcase binder anyone can open at `holofolder.com/@showcase/<slug>`, with a matching item in the Framer Collections CMS. The page slide is the 3 × 3 page filling the frame like a photo of a real binder page, over a blurred copy of its own cards, with only a small theme and holofolder.com line and "Not affiliated with The Pokémon Company" underneath. The theme title goes in the caption. Instagram (as a taller 3:4 1080×1440 carousel) and TikTok get the page and close-ups of three standout pockets, X gets the page beside the theme line, and a 900×900 square goes to the Collections item.
 
-A weekly run:
+To prepare a batch,
 
 1. **Pick a theme** that isn't on [holofolder.com/collections](https://holofolder.com/collections) yet, and find cards in our catalogue. Keep the nine cards to one colour story (all reds, all night skies, all pastels): the page reads as one picture and the blurred backdrop takes that colour, while a mixed page turns it muddy. Full-art cards (illustration rares and up) fill the pockets best. `find` lists illustration rares and special illustration rares by default, and marks any card whose image doesn't load from `assets.holofolder.com`:
 
@@ -43,9 +43,22 @@ A weekly run:
 3. **Check every image**: `bun run binder-inspo check <slug>` fails on any card without a working image, so swap it before going further. It also writes `out/binder-inspo.json` for the renderer.
 4. **Create the binder**: `bun run scripts/showcase-sync.ts --dry-run`, then without `--dry-run`. It creates the binder on the showcase account, fills it, sets the slug and turns sharing on. Real runs refuse to write unless `showcase-pages.json` matches `origin/main`, because a stale checkout would undo newer showcase pages; pass `--allow-unmerged` while the new page is still in its PR.
 5. **Backdrop (optional)**: generate a themed scenery image for behind the page (Codex image generation works) and save it as `backdrops/<slug>.jpg`, portrait 3:4 or taller. Scenery, texture and light only: no Pokémon, creatures, people, text or logos, and keep it low-key so the cards stay the subject. Without one, the page sits over a blurred copy of its own cards.
-6. **Render**: add `{ slug, sub, standouts }` to `INSPO` in `render.mjs` (the sub line is the only free text on the images, so keep it to what the page shows), run `bun run social-images render <slug>`, check `out/contact-sheet.html`, then `upload`.
+6. **Render the slides** with `bun run social-images render <slug>` and inspect `out/contact-sheet.html` at phone size. Use a fresh `SOCIAL_MONTH` path for revised assets if uploading to R2. Send the same value to both render and upload. Replacing media on an existing public URL could also change older posts.
 7. **Collections page**: add a Collections CMS item in Framer like the existing ones (Name, Slug, Description, Preview from `out/<slug>/preview-1.jpg` on R2, Binder URL, Cards list, Story with The colours, Standout cards and Make your own linking Binder Studio, Embed URL), then publish once `api.publishing.status()` shows only your changes.
-8. **Buffer**: Instagram and TikTok use the carousel images and "link in bio", X uses `x-1.jpg` and the binder link with `?utm_source=x&utm_medium=social&utm_campaign=social`. Ask "Which pocket would you swap?". The free plan holds 10 scheduled posts, so anything past that goes in as a dated draft.
+8. **Check the live binder** before using a link. For X, attach the single landscape image and link to the page with `?utm_source=x&utm_medium=social&utm_campaign=social`. For Instagram or TikTok photo posts, preserve the slide order and alt text in `out/manifest.json`. For a single Instagram video, choose Reel. Leave work awaiting approval undated as the refill job picks up dated drafts automatically.
+
+### Stories for nine pockets
+
+Give people something specific to spot in a page. A change of set, a repeating number or one detail continuing into the next card all work. Check the artwork at full size before writing the answer.
+
+Add the slug, hook, one-sentence clue (`sub`), colours and two distinct close-ups to [page-stories.mjs](page-stories.mjs). Number pockets from 1 to 9 across each row. Each close-up has a pocket number, a heading and the detail to look for. The first slide shows the page, the next two show those cards, and the last slide doubles as a shopping list. The X image has the clue beside the full page. The square Collections preview uses just the grid. Keep older `standouts` entries separate in `render.mjs` so the same slug never renders twice.
+
+```fish
+bun run binder-inspo check forest-puzzle,nine-little-stitches
+SOCIAL_MONTH=2026-12/stories-v1 bun run social-images render forest-puzzle,nine-little-stitches
+```
+
+Binder carousels use 1080×1440 for Instagram and 1080×1920 for TikTok. The renderer waits for images to decode and rejects missing requested slugs. Check names, set numbers, contrast, text cropping and the actual visual clues on each export. The manifest lists intended R2 URLs. Generating it does not upload media or publish a binder.
 
 ## Set reveals
 

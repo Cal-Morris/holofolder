@@ -1,5 +1,5 @@
-// Social images for Holo Folder posts: Instagram 4:5 carousels, X 16:9 cards and TikTok 9:16 photo slides,
-// plus the weekly binder inspiration pages (see README.md).
+// Social images for Holo Folder posts: Instagram 4:5 blog carousels, X 16:9 cards and TikTok 9:16 photo slides,
+// plus the 3:4 Instagram binder pages (see README.md).
 //
 //   node marketing/social/render.mjs capture   # screenshots of the public showcase binders (390x844, en-GB)
 //   node marketing/social/render.mjs render    # every slide as JPEG, plus contact-sheet.html
@@ -11,6 +11,7 @@
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
+import { stories, storySlides, storyHtml } from './page-stories.mjs';
 
 const HERE = new URL('.', import.meta.url).pathname;
 const OUT = process.env.SOCIAL_OUT || join(HERE, 'out');
@@ -352,6 +353,7 @@ const POSTS = [
 // scripts/showcase-pages.json (resolved by `binder-inspo.ts check` into out/binder-inspo.json), so the image
 // always matches the binder people open. `standouts` are the pockets that get a close-up slide.
 const INSPO = [
+  ...stories,
   {
     slug: 'dragons-den',
     sub: 'Dreepy’s line by Jerky across the top, Axew’s line from Black Bolt in the middle and three big dragons to finish.',
@@ -468,24 +470,9 @@ const INSPO = [
     standouts: [1, 5, 8],
   },
   {
-    slug: 'christmas-eve',
-    sub: 'Snover, Delibird and Cubchoo on top, Swinub, Eiscue and Beartic in the middle, then Snorunt, Snom and Cetitan.',
-    standouts: [1, 3, 6],
-  },
-  {
     slug: 'volcano-trail',
     sub: 'Numel, Ethan’s Magcargo and Heatmor, Larvesta, Volcarona and Turtonator, then Darumaka, Darmanitan and Infernape.',
     standouts: [1, 4, 8],
-  },
-  {
-    slug: 'steel-works',
-    sub: 'Klink’s line, Pawniard, Bisharp and Cobalion from Black Bolt, then Ferroseed, Ferrothorn and Durant from White Flare.',
-    standouts: [2, 5, 7],
-  },
-  {
-    slug: 'sweet-dreams',
-    sub: 'Munna and Musharna, Woobat, Solosis, Duosion and Swoobat, then Gothita, Gothorita and Espurr.',
-    standouts: [1, 5, 8],
   },
   {
     slug: 'thunderstorm',
@@ -645,6 +632,7 @@ function slideHtml(format, post, slide, index, total) {
   if (format === 'preview')
     return `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style></head>
 <body class="preview" style="width:${width}px;height:${height}px">${visualHtml(slide.visual)}</body></html>`;
+  if (post.details) return storyHtml(format, post, slide, index, total, { width, height }, MARK, esc);
   if (post.inspo && slide.kind === 'page' && format !== 'x') return bleedPageHtml(format, post, width, height);
   const art = showsCardArt(slide.visual);
   const count = total > 1 ? `<span class="count">${index + 1}/${total}</span>` : '';
@@ -784,6 +772,7 @@ body.point .visual .card.solo { max-height:calc(100% - var(--gap)); }
 
 function slidesFor(post, format) {
   if (format === 'preview') return post.inspo ? [{ kind: 'page', visual: { page: post.cards } }] : [];
+  if (post.details) return storySlides(post, format);
   if (post.inspo) {
     const page = { kind: 'page', visual: { page: post.cards } };
     if (format === 'x') return [page];
@@ -808,36 +797,48 @@ const altText = (post, slide) =>
 
 async function render() {
   const only = process.argv[3]?.split(',');
-  const browser = await chromium.launch();
   const manifest = [];
   const wanted = only && new Set(only);
   const posts = [...POSTS, ...inspoPosts()];
-  for (const post of posts.filter((p) => !wanted || wanted.has(p.slug))) {
-    mkdirSync(join(OUT, post.slug), { recursive: true });
-    for (const format of Object.keys(FORMATS)) {
-      const slides = slidesFor(post, format);
-      for (const [i, slide] of slides.entries()) {
-        const page = await browser.newPage({ viewport: sizeFor(post, format) });
-        const html = slideHtml(format, post, slide, i, slides.length);
-        const htmlPath = join(OUT, post.slug, `${format}-${i + 1}.html`);
-        writeFileSync(htmlPath, html);
-        await page.goto(`file://${htmlPath}`, { waitUntil: 'networkidle' });
-        await page.evaluate(() => document.fonts.ready);
-        const file = `${post.slug}/${format}-${i + 1}.jpg`;
-        await page.screenshot({ path: join(OUT, file), type: 'jpeg', quality: 88 });
-        await page.close();
-        manifest.push({
-          slug: post.slug,
-          format,
-          index: i + 1,
-          file,
-          url: `${PUBLIC_BASE}/marketing/social/${MONTH}/${file}`,
-          alt: altText(post, slide),
-        });
+  const missing = only?.filter((slug) => !posts.some((post) => post.slug === slug));
+  if (missing?.length)
+    throw new Error(
+      `Missing posts: ${missing.join(', ')}. Check the slugs and run binder-inspo check for binder pages.`,
+    );
+  const browser = await chromium.launch();
+  try {
+    for (const post of posts.filter((p) => !wanted || wanted.has(p.slug))) {
+      mkdirSync(join(OUT, post.slug), { recursive: true });
+      for (const format of Object.keys(FORMATS)) {
+        const slides = slidesFor(post, format);
+        for (const [i, slide] of slides.entries()) {
+          const page = await browser.newPage({ viewport: sizeFor(post, format) });
+          const html = slideHtml(format, post, slide, i, slides.length);
+          const htmlPath = join(OUT, post.slug, `${format}-${i + 1}.html`);
+          writeFileSync(htmlPath, html);
+          await page.goto(`file://${htmlPath}`, { waitUntil: 'load' });
+          const overflows = await page.evaluate(async () => {
+            await Promise.all([document.fonts.ready, ...Array.from(document.images, (image) => image.decode())]);
+            return document.body.scrollWidth > innerWidth || document.body.scrollHeight > innerHeight;
+          });
+          if (post.details && overflows) throw new Error(`Slide overflows in ${htmlPath}`);
+          const file = `${post.slug}/${format}-${i + 1}.jpg`;
+          await page.screenshot({ path: join(OUT, file), type: 'jpeg', quality: 88 });
+          await page.close();
+          manifest.push({
+            slug: post.slug,
+            format,
+            index: i + 1,
+            file,
+            url: `${PUBLIC_BASE}/marketing/social/${MONTH}/${file}`,
+            alt: slide.alt ?? altText(post, slide),
+          });
+        }
       }
     }
+  } finally {
+    await browser.close();
   }
-  await browser.close();
   writeFileSync(join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2));
   writeContactSheet(manifest, posts);
   console.log(`${manifest.length} images, contact sheet at ${join(OUT, 'contact-sheet.html')}`);
@@ -855,7 +856,8 @@ function writeContactSheet(manifest, posts) {
           html += `<a href="${m.file}"><img class="${format}" src="${m.file}" title="${esc(m.alt)}"></a>`;
       return html;
     };
-    rows += `<section><h2>${esc(p.slug)}</h2><h3>Instagram 1080×1350</h3><div class="row">${imgs('ig')}</div><h3>X 1600×900 · TikTok 1080×1920 · Collections preview 900×900</h3><div class="row">${imgs('x')}${imgs('tiktok')}${imgs('preview')}</div></section>`;
+    const { width, height } = sizeFor(p, 'ig');
+    rows += `<section><h2>${esc(p.slug)}</h2><h3>Instagram ${width}×${height}</h3><div class="row">${imgs('ig')}</div><h3>X 1600×900 · TikTok 1080×1920 · Collections preview 900×900</h3><div class="row">${imgs('x')}${imgs('tiktok')}${imgs('preview')}</div></section>`;
   }
   writeFileSync(
     join(OUT, 'contact-sheet.html'),
