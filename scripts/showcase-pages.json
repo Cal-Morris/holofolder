@@ -2323,6 +2323,609 @@
         "cols": 3,
         "showPrices": false
       }
+    },
+    {
+      "page": -1,
+      "name": "The forest puzzle",
+      "slug": "forest-puzzle",
+      "cards": [
+        {
+          "kind": "card",
+          "cardId": "swsh12.5-GG26",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "swsh12.5-GG27",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "swsh12.5-GG28",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "swsh12.5-GG29",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "swsh12.5-GG30",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "swsh12.5-GG31",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "swsh12.5-GG32",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "swsh12.5-GG33",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "swsh12.5-GG34",
+          "language": "en",
+          "finish": "holo"
+        }
+      ],
+      "view": {
+        "preset": "blank",
+        "rows": 3,
+        "cols": 3,
+        "showPrices": false
+      }
+    },
+    {
+      "page": -1,
+      "name": "Nine little stitches",
+      "slug": "nine-little-stitches",
+      "cards": [
+        {
+          "kind": "card",
+          "cardId": "sm5-10",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "sm10-6",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "swsh11-018",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "swsh1-87",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "swsh12-083",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "sm8-101",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "sm1-30",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "sm3-34",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "sm7-44",
+          "language": "en",
+          "finish": "normal"
+        }
+      ],
+      "view": {
+        "preset": "blank",
+        "rows": 3,
+        "cols": 3,
+        "showPrices": false
+      }
+    },
+    {
+      "page": -1,
+      "name": "After dark",
+      "slug": "after-dark",
+      "cards": [
+        {
+          "kind": "card",
+          "cardId": "sv10.5w-101",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv10.5w-102",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv10.5w-103",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv06.5-068",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv06.5-069",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv06.5-070",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv02-208",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv02-209",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv02-210",
+          "language": "en",
+          "finish": "holo"
+        }
+      ],
+      "view": {
+        "preset": "blank",
+        "rows": 3,
+        "cols": 3,
+        "showPrices": false
+      }
+    },
+    {
+      "page": -1,
+      "name": "All nine are Ditto",
+      "slug": "nine-dittos",
+      "cards": [
+        {
+          "kind": "card",
+          "cardId": "ex11-36",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "ex11-37",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "ex11-40",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "ex11-39",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "ex11-35",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "ex11-63",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "ex11-38",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "ex11-62",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "ex11-61",
+          "language": "en",
+          "finish": "normal"
+        }
+      ],
+      "view": {
+        "preset": "blank",
+        "rows": 3,
+        "cols": 3,
+        "showPrices": false
+      }
+    },
+    {
+      "page": -1,
+      "name": "On the clock",
+      "slug": "on-the-clock",
+      "cards": [
+        {
+          "kind": "card",
+          "cardId": "sv10.5b-125",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv10.5b-126",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv10.5b-127",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv05-174",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv04-208",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv06-184",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv03.5-177",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv05-169",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv06-187",
+          "language": "en",
+          "finish": "holo"
+        }
+      ],
+      "view": {
+        "preset": "blank",
+        "rows": 3,
+        "cols": 3,
+        "showPrices": false
+      }
+    },
+    {
+      "page": -1,
+      "name": "Snow day",
+      "slug": "snow-day",
+      "cards": [
+        {
+          "kind": "card",
+          "cardId": "me02-098",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv10.5w-111",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv08-199",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv09-161",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv10.5b-111",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "me02-097",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv07-149",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv04-188",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "me02.5-228",
+          "language": "en",
+          "finish": "holo"
+        }
+      ],
+      "view": {
+        "preset": "blank",
+        "rows": 3,
+        "cols": 3,
+        "showPrices": false
+      }
+    },
+    {
+      "page": -1,
+      "name": "Three ways up",
+      "slug": "three-ways-up",
+      "cards": [
+        {
+          "kind": "card",
+          "cardId": "sv03.5-198",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv03.5-199",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv03.5-170",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv03.5-167",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv03.5-169",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv03.5-171",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv03.5-166",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv03.5-168",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv03.5-200",
+          "language": "en",
+          "finish": "holo"
+        }
+      ],
+      "view": {
+        "preset": "blank",
+        "rows": 3,
+        "cols": 3,
+        "showPrices": false
+      }
+    },
+    {
+      "page": -1,
+      "name": "Just the commons",
+      "slug": "just-the-commons",
+      "cards": [
+        {
+          "kind": "card",
+          "cardId": "base1-44",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "base1-45",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "base1-69",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "base1-46",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "base1-60",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "base1-68",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "base1-63",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "base1-59",
+          "language": "en",
+          "finish": "normal"
+        },
+        {
+          "kind": "card",
+          "cardId": "base1-65",
+          "language": "en",
+          "finish": "normal"
+        }
+      ],
+      "view": {
+        "preset": "blank",
+        "rows": 3,
+        "cols": 3,
+        "showPrices": false
+      }
+    },
+    {
+      "page": -1,
+      "name": "The family album",
+      "slug": "family-album",
+      "cards": [
+        {
+          "kind": "card",
+          "cardId": "sv01-211",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv01-212",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv01-245",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv02-201",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv02-202",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv02-258",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv03-207",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv03-208",
+          "language": "en",
+          "finish": "holo"
+        },
+        {
+          "kind": "card",
+          "cardId": "sv03-225",
+          "language": "en",
+          "finish": "holo"
+        }
+      ],
+      "view": {
+        "preset": "blank",
+        "rows": 3,
+        "cols": 3,
+        "showPrices": false
+      }
     }
   ]
 }
