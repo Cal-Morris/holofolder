@@ -18,6 +18,13 @@ test(
       await client.query(
         await readFile(new URL('../scripts/004_create_tcg_mirror_tables.sql', import.meta.url), 'utf8'),
       );
+      await client.query('CREATE SCHEMA IF NOT EXISTS holo_rpc_private');
+      const migration = await readFile(
+        new URL('../scripts/152_skip_unchanged_catalogue_writes.sql', import.meta.url),
+        'utf8',
+      );
+      await client.query(migration);
+      await client.query(migration);
       await client.query('BEGIN');
       const source = { name: 'Synthetic', tcgplayer: { url: 'https://example.com/card' } };
       const card: MirrorCardRow = {
@@ -68,6 +75,7 @@ test(
         "create temporary table saved_binder (card_id text); insert into saved_binder values ('saved-card')",
       );
       const incoming = { ...card, id: 'renamed-by-source', external_ids_json: {}, name_en: 'Updated Bulbasaur' };
+      const versions = [];
       for (let i = 0; i < 2; i++) {
         await upsertRestSetPayload(
           client,
@@ -75,7 +83,18 @@ test(
           () => {},
           false,
         );
+        versions.push((await client.query("select ctid from public.tcg_cards where id='saved-card'")).rows[0].ctid);
       }
+      assert.equal(versions[1], versions[0]);
+      assert.equal(
+        (
+          await client.query(
+            "update public.tcg_card_external_sources set raw_json=raw_json || '{}'::jsonb where card_id='saved-card'",
+          )
+        ).rowCount,
+        0,
+      );
+      assert.equal((await client.query("update public.tcg_cards set hp=null where id='saved-card'")).rowCount, 1);
       assert.deepEqual(
         (await client.query("select raw_json from public.tcg_card_external_sources where card_id='saved-card'")).rows[0]
           .raw_json,
