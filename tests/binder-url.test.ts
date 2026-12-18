@@ -28,6 +28,7 @@ describe('binder addresses', () => {
     for (const path of [
       '/app',
       '/app/studio',
+      '/app/feedback',
       '/app/auth/login',
       '/app/national/list/2',
       '/app/national/binder/0',

@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { feedbackUser } from '@/lib/server/feedback';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -14,17 +13,6 @@ export const metadata = {
   referrer: 'no-referrer' as const,
 };
 
-async function unsubscribe(token: string) {
-  'use server';
-  const { error, data } = await createAdminClient()
-    .from('feedback_contacts')
-    .update({ opted_in_at: null })
-    .eq('unsubscribe_token', token)
-    .select('user_id')
-    .single();
-  if (error || !data) throw new Error('Invalid unsubscribe link');
-  redirect('/feedback?done=1');
-}
 async function preference(enabled: boolean) {
   'use server';
   const user = await feedbackUser();
@@ -48,15 +36,7 @@ async function reply(form: FormData) {
   if (error) throw new Error('Unable to save feedback');
   revalidatePath('/feedback');
 }
-async function Preferences({ searchParams }: PageProps<'/feedback'>) {
-  const { unsubscribe: token, done } = await searchParams;
-  if (typeof token === 'string' && /^[\da-f-]{36}$/i.test(token))
-    return (
-      <form action={unsubscribe.bind(null, token)}>
-        <Button variant="outline">Unsubscribe from marketing emails</Button>
-      </form>
-    );
-  if (done === '1') return <p>You're unsubscribed from Holo Folder marketing emails.</p>;
+async function Preferences() {
   if (!(await getSessionUser(await createClient())))
     return (
       <p>
@@ -110,7 +90,7 @@ async function Preferences({ searchParams }: PageProps<'/feedback'>) {
     </>
   );
 }
-export default function FeedbackPage(props: PageProps<'/feedback'>) {
+export default function FeedbackPage() {
   return (
     <main className="safe-area-top safe-area-bottom mx-auto max-w-xl px-4">
       <div className="space-y-6 py-6">
@@ -119,7 +99,7 @@ export default function FeedbackPage(props: PageProps<'/feedback'>) {
         </Link>
         <h1 className="text-2xl font-semibold">Feedback and emails</h1>
         <Suspense fallback={<p>Loading…</p>}>
-          <Preferences {...props} />
+          <Preferences />
         </Suspense>
       </div>
     </main>
