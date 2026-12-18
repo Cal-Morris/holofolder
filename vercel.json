@@ -1,8 +1,10 @@
 {
+  "ignoreCommand": "node scripts/ignore-unlabelled-preview.mjs",
   "git": {
     "deploymentEnabled": {
       "**": false,
-      "main": true
+      "main": true,
+      "vercel-preview/*": true
     }
   },
   "regions": ["iad1"],

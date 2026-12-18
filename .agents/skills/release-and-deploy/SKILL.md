@@ -5,7 +5,7 @@ description: Use when opening, verifying, merging or deploying a Holo Folder PR 
 
 # Release and deploy
 
-Vercel only builds `main`, as a production deploy (the public app is https://holofolder.com/app; binder.cal.gg is a legacy hostname). PR branches get no preview deployment (`git.deploymentEnabled` in `vercel.json`) to save build minutes. GitHub Actions runs **Typecheck** on every PR: it generates Next route types, lints and type-checks the full repository with oxlint (tsrs), enforces the lint warning ratchet, runs the unit suite and runs `bun run build`. It is the merge gate. Vercel skips its duplicate type check. The Hobby plan has a daily deployment limit, so every merge spends budget.
+Vercel builds `main` for production (the public app is https://holofolder.com/app; binder.cal.gg is a legacy hostname). PR branches get no preview deployment by default (`git.deploymentEnabled` in `vercel.json`) to save build minutes. GitHub Actions runs **Typecheck** on every PR: it generates Next route types, lints and type-checks the full repository with oxlint (tsrs), enforces the lint warning ratchet, runs the unit suite and runs `bun run build`. It is the merge gate. Vercel skips its duplicate type check. The Hobby plan has a daily deployment limit, so every merge spends budget.
 
 Use [task-progress](../task-progress/SKILL.md) to update the issue/project when work starts, a PR enters review, a merge awaits deployment/publication, and all delivery gates pass. Keep incomplete issues open, and verify project/parent state after closing.
 
@@ -19,7 +19,7 @@ Use [task-progress](../task-progress/SKILL.md) to update the issue/project when 
 5. **Inspect Typecheck on the current PR head.**
    - Green: merge with a merge commit (`gh pr merge <n> --merge --match-head-commit <sha>`). Merge one PR at a time.
    - A real failure: reproduce it locally (`bun run build`, `bun run test` and so on), fix it, and push once.
-   - Need a preview URL anyway? `vercel deploy` by hand; it costs a build.
+   - Only PRs explicitly labelled `vercel-preview` get a preview. GitHub maintains their reserved preview branches. Do not deploy a preview by hand.
 6. **Keep every other gate.** Failed checks and unmet reviews block merging. Never use `--no-verify`.
 7. **Rebase only when GitHub reports** the PR as out of date or conflicting. Repeat any relevant focused checks after rebasing, then push once.
 8. **After merging:**
