@@ -84,6 +84,7 @@ test('signed-in visitors and other paths are not redirected', () => {
   for (const pathname of [
     '/home',
     '/credits',
+    '/feedback',
     '/auth/login',
     '/app-shell',
     '/share/abc',

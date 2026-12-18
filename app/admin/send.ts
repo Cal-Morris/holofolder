@@ -43,7 +43,7 @@ export async function sendInvitations(ids: string[]) {
       subject: 'What would make Holo Folder more useful to you?',
       text:
         invitation +
-        '\n\nYou opted in to Holo Folder marketing emails. Unsubscribe at https://holofolder.com/app/feedback?unsubscribe=' +
+        '\n\nYou opted in to Holo Folder marketing emails. Unsubscribe at https://holofolder.com/app/feedback/unsubscribe?token=' +
         claim.unsubscribe_token,
       idempotencyKey: 'feedback/' + row.user_id,
     });
