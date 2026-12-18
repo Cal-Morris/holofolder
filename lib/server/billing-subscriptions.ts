@@ -139,7 +139,29 @@ export async function startCheckout(
     ) {
       throw new Error('You already have a subscription. Use Manage billing.');
     }
-    const coupon = launchOfferCoupon(interval, wantsPromotionCode);
+    let coupon: string | null = launchOfferCoupon(interval, wantsPromotionCode);
+    if (lifetime && !coupon && !wantsPromotionCode) {
+      const { data: reply, error } = await admin
+        .from('feedback_contacts')
+        .select('replied_at')
+        .eq('user_id', ownerId)
+        .not('replied_at', 'is', null)
+        .maybeSingle();
+      if (error) throw new Error('Could not verify the feedback discount. Try again later.');
+      if (reply) {
+        const product = typeof expanded.product === 'string' ? expanded.product : expanded.product.id;
+        const discount = await stripe.coupons.create(
+          {
+            duration: 'once',
+            percent_off: 50,
+            applies_to: { products: [product] },
+            name: 'Holo Folder feedback',
+          },
+          { idempotencyKey: 'holofolder-feedback-' + ownerId },
+        );
+        coupon = discount.id;
+      }
+    }
     const offer = coupon ?? 'none';
     let reuse: Stripe.Checkout.Session | undefined;
     for await (const session of stripe.checkout.sessions.list({

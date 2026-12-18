@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { Button } from '@/components/ui/button';
@@ -190,6 +191,9 @@ export function AccountIdentitySettings({
           </p>
         )}
       </form>
+      <Link href="/feedback" prefetch={false} className="flex min-h-10 items-center text-sm font-medium underline">
+        Feedback and marketing emails
+      </Link>
       {!isOnline && (
         <p role="status" className="text-muted-foreground text-xs">
           Connect to the internet to save your name or username.
