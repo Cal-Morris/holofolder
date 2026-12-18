@@ -4,11 +4,18 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { sendResendEmail } from '@/lib/trial-ending-email';
 import { billingLifetimePriceId } from '@/lib/server/stripe';
 
+export function sendingIssue() {
+  if (process.env.VERCEL_ENV !== 'production') return 'Invitations can only be sent from production.';
+  if (!process.env.FEEDBACK_RESEND_API_KEY) return 'Add FEEDBACK_RESEND_API_KEY in Vercel to enable invitations.';
+  if (!billingLifetimePriceId()) return 'Configure Lifetime checkout before offering the feedback discount.';
+  return null;
+}
+
 export const invitation = `Hey,
 
 What got in the way when you tried Holo Folder? Was anything confusing, missing or just more effort than it was worth?
 
-A sentence or two would really help. Positive or negative, your feedback gets you 50% off Lifetime (£39.50 once). That's the same price as our launch offer, and yours stays available after it ends. Offers don't stack.
+A sentence or two would really help. Positive or negative, your feedback gets you 50% off Lifetime (£39.50 once). This price stays available to you after the launch offer ends. Offers don't stack.
 
 Sign in with this account and leave feedback at https://holofolder.com/app/feedback
 
@@ -18,9 +25,8 @@ Cal at Holo Folder`;
 export async function sendInvitations(ids: string[]) {
   'use server';
   await requireAdmin();
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey || !billingLifetimePriceId() || process.env.VERCEL_ENV !== 'production')
-    throw new Error('Feedback email is unavailable');
+  const apiKey = process.env.FEEDBACK_RESEND_API_KEY;
+  if (!apiKey || sendingIssue()) throw new Error('Feedback email is unavailable');
   const db = createAdminClient();
   const { data, error } = await db.rpc('feedback_candidates').in('user_id', ids.slice(0, 10));
   if (error) throw new Error('Cannot check recipients');

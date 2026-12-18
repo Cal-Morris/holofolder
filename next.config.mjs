@@ -58,6 +58,8 @@ const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
+    // Framer proxies first-party forms to app.holofolder.com.
+    serverActions: { allowedOrigins: ['holofolder.com'] },
     // Key "use cache" entries by a hash of the code that produces them instead of the deployment id, so the shared
     // mirror and public binder caches survive deploys that don't change that code. Tags still revalidate as before.
     durableUseCacheEntries: true,
