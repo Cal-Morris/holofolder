@@ -9,6 +9,14 @@ async function admin() {
   return (await import('@/lib/supabase/admin')).createAdminClient();
 }
 
+// Thousands of cold card routes share one directory. Keep the static set index on its build-time cache.
+async function cardPageSets() {
+  'use cache: remote';
+  cacheLife('weeks');
+  cacheTag('card-catalog', 'public-sets');
+  return getPublicSets();
+}
+
 const cacheKey = (value: string) => value.replace(/[^a-zA-Z0-9._~-]/g, '_');
 
 /**
@@ -28,7 +36,7 @@ export async function getPublicCard(id: string) {
     .maybeSingle();
   if (error) throw error;
   if (!data || !pickLocalizedText(data.name_json, 'en')) return null;
-  const set = (await getPublicSets()).find((candidate) => candidate.id === data.set_id);
+  const set = (await cardPageSets()).find((candidate) => candidate.id === data.set_id);
   if (!set) return null;
   const types = Array.isArray(data.types_json)
     ? data.types_json.filter((type: unknown): type is string => typeof type === 'string')
@@ -47,24 +55,26 @@ export async function getOtherPrintings(cardId: string, name: string) {
   'use cache';
   cacheLife('weeks');
   cacheTag('card-catalog', `public-card:${cacheKey(cardId)}`);
-  const db = await admin();
+  const [db, sets] = await Promise.all([admin(), cardPageSets()]);
+  const byId = new Map(sets.map((set) => [set.id, set]));
+  if (!byId.size) return [];
+  // Order before limiting. Popular names can have more than 200 prints across all languages.
   const { data, error } = await db
     .from('tcg_cards')
-    .select(PUBLIC_CARD_COLUMNS)
+    .select(
+      'id, series_id, set_id, local_id, name_json, name_en, image_languages_json, external_ids_json, tcg_sets!inner(release_date)',
+    )
     .eq('name_en', name)
     .neq('id', cardId)
-    .limit(200);
+    .in('set_id', [...byId.keys()])
+    .order('tcg_sets(release_date)', { ascending: false, nullsFirst: false })
+    .order('id')
+    .limit(24);
   if (error) throw error;
-  const sets = await getPublicSets();
-  const order = new Map(sets.map((set, i) => [set.id, i]));
-  return (data ?? [])
-    .flatMap((row) => {
-      const index = order.get(row.set_id);
-      return index === undefined ? [] : [{ card: toPublicSetCard(row), set: sets[index], index }];
-    })
-    .toSorted((a, b) => a.index - b.index)
-    .slice(0, 24)
-    .map(({ card, set }) => ({ card, set }));
+  return (data ?? []).flatMap((row) => {
+    const set = byId.get(row.set_id);
+    return set ? [{ card: toPublicSetCard(row), set }] : [];
+  });
 }
 
 /**

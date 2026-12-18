@@ -63,3 +63,22 @@ test('explicit-slot catalog mode includes non-dex rows while legacy search stays
     [25, 143],
   );
 });
+
+test('printing tiles keep the number, name and artwork without detail or Dex joins', async () => {
+  const { toPublicSetCard } = await import('../lib/server/public-sets');
+  const row = {
+    id: 'synthetic-1',
+    series_id: 'synthetic',
+    set_id: 'synthetic',
+    local_id: '1',
+    name_json: { en: 'Example' },
+    name_en: 'Example',
+    image_languages_json: ['en'],
+    external_ids_json: { catalog: { localId: '1a', image: 'https://product-images.tcgplayer.com/685563.jpg' } },
+  };
+  const tile = toPublicSetCard(row);
+  const full = toPublicSetCard({ ...row, rarity: 'Rare', illustrator: 'Artist', tcg_card_dex_ids: [{ dex_id: 1 }] });
+  assert.ok(tile.image);
+  assert.deepEqual([tile.name, tile.number, tile.image], [full.name, full.number, full.image]);
+  assert.deepEqual(tile.dexIds, []);
+});
