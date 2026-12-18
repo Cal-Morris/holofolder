@@ -1,0 +1,44 @@
+name: Labelled Vercel preview
+
+on:
+  pull_request_target:
+    types: [opened, reopened, labeled, unlabeled, synchronize, closed]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: vercel-preview-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.label.name == 'vercel-preview' ||
+       contains(github.event.pull_request.labels.*.name, 'vercel-preview'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Never check out or run PR code with this token. Only move the reserved preview ref.
+      - name: Sync the labelled PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          ref="heads/vercel-preview/$PR"
+          pr=$(gh api "$repo/pulls/$PR")
+          current=$(gh api "$repo/git/matching-refs/$ref" | jq -r --arg ref "refs/$ref" '.[] | select(.ref == $ref) | .object.sha')
+          if jq -e --arg repo "$GITHUB_REPOSITORY" '.state == "open" and .head.repo.full_name == $repo and any(.labels[]; .name == "vercel-preview")' <<<"$pr" >/dev/null; then
+            sha=$(jq -er '.head.sha' <<<"$pr")
+            if [[ -z "$current" ]]; then
+              gh api --silent "$repo/git/refs" -f ref="refs/$ref" -f sha="$sha"
+            elif [[ "$current" != "$sha" ]]; then
+              gh api --silent -X PATCH "$repo/git/refs/$ref" -f sha="$sha" -F force=true
+            fi
+          elif [[ -n "$current" ]]; then
+            gh api --silent -X DELETE "$repo/git/refs/$ref"
+          fi
