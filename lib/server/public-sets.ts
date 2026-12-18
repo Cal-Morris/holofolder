@@ -24,10 +24,6 @@ async function admin() {
 }
 
 /**
- * Every English set we hold cards for, newest first, with its stable page slug. Plain `'use cache'` (not
- * remote) so the list lands in the prerendered HTML; a card sync expires the `card-catalog` tag.
- */
-/**
  * Builds without database credentials (CI) prerender empty public catalogue pages instead of failing; deployed
  * builds have them. The e2e build has synthetic credentials for a backend that only answers share fixtures, so it
  * counts as having none.
@@ -36,6 +32,7 @@ export const hasCatalogDatabase = () =>
   Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) &&
   process.env.HOLOFOLDER_E2E !== '1';
 
+/** Keep the directory in the prerendered set index and sitemap. */
 export async function getPublicSets(): Promise<PublicSetSummary[]> {
   'use cache';
   cacheLife('weeks');
@@ -48,7 +45,7 @@ export async function getPublicSets(): Promise<PublicSetSummary[]> {
   const { data, error } = await db
     .from('tcg_sets')
     .select(
-      'id, name_json, official_card_count, release_date, tcg_series!inner(name_json, name_en), tcg_cards!inner(id)',
+      'id, name_json:name_json->>en, official_card_count, release_date, tcg_series!inner(name_json, name_en), tcg_cards!inner(id)',
     )
     // One card per set: enough to leave out sets we hold no cards for, without counting 41k rows.
     .limit(1, { referencedTable: 'tcg_cards' })
@@ -92,11 +89,11 @@ export function toPublicSetCard(card: {
   local_id: string;
   name_json: unknown;
   name_en: string | null;
-  rarity: string | null;
-  illustrator: string | null;
+  rarity?: string | null;
+  illustrator?: string | null;
   image_languages_json: unknown;
   external_ids_json: unknown;
-  tcg_card_dex_ids: { dex_id: number }[] | null;
+  tcg_card_dex_ids?: { dex_id: number }[] | null;
 }): PublicSetCard {
   const imageLanguage = pickImageLanguage(card.image_languages_json, 'en');
   const image = pickCardAssetUrl(
