@@ -1488,8 +1488,14 @@ export async function upsertRestSetPayload(
       payload.externalSources,
       `
         INSERT INTO public.tcg_card_external_sources (card_id, source, source_card_id, source_set_id, raw_json)
-        SELECT card_id, source, source_card_id, source_set_id, raw_json
-        FROM jsonb_to_recordset($1::jsonb) AS row(card_id text, source text, source_card_id text, source_set_id text, raw_json jsonb)
+        SELECT r.card_id, r.source, r.source_card_id, r.source_set_id,
+          CASE WHEN r.source IN ('pokemon_tcg','tcgcsv') AND r.raw_json = c.raw_json->'supplementalSources'->r.source
+            THEN jsonb_strip_nulls(jsonb_build_object('tcgplayer', CASE
+              WHEN r.raw_json #>> '{tcgplayer,url}' IS NOT NULL
+              THEN jsonb_build_object('url', r.raw_json #>> '{tcgplayer,url}') END))
+            ELSE r.raw_json END
+        FROM jsonb_to_recordset($1::jsonb) AS r(card_id text, source text, source_card_id text, source_set_id text, raw_json jsonb)
+        LEFT JOIN public.tcg_cards c ON c.id = r.card_id
         ON CONFLICT (card_id, source) DO UPDATE SET
           source_card_id = EXCLUDED.source_card_id,
           source_set_id = EXCLUDED.source_set_id,

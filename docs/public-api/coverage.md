@@ -63,3 +63,5 @@ Search, Quick mode and Sets accept a four-digit release year, matching known set
 and MCP `list_sets` expose the same filter with existing cursor pagination and optional series filtering. Set listings
 include optional `symbol` and `logo` URLs for verified CDN objects; unknown artwork is omitted. UI result ranking and
 on-device cached-set lookup are presentation/device behavior. See `content/docs/set-lookup.mdx`.
+
+Admin statistics and feedback outreach are operator-only. Email preferences and incentive-bearing replies require a first-party account session. Neither is available to developer tokens or partners.

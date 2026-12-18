@@ -19,6 +19,7 @@ test(
         await readFile(new URL('../scripts/004_create_tcg_mirror_tables.sql', import.meta.url), 'utf8'),
       );
       await client.query('BEGIN');
+      const source = { name: 'Synthetic', tcgplayer: { url: 'https://example.com/card' } };
       const card: MirrorCardRow = {
         id: 'saved-card',
         set_id: 'test-set',
@@ -35,7 +36,7 @@ test(
         image_languages_json: [],
         variants_json: {},
         external_ids_json: { catalog: { image: 'https://product-images.tcgplayer.com/1.jpg' } },
-        raw_json: {},
+        raw_json: { supplementalSources: { tcgcsv: source } },
       };
       const series = [{ id: 'test-series', name_json: { en: 'Test' }, name_en: 'Test', raw_json: {} }];
       const sets = [
@@ -57,7 +58,7 @@ test(
           cards: [card],
           dexLinks: [{ card_id: card.id, dex_id: 1 }],
           externalSources: [
-            { card_id: card.id, source: 'tcgcsv', source_card_id: '1', source_set_id: null, raw_json: {} },
+            { card_id: card.id, source: 'tcgcsv', source_card_id: '1', source_set_id: null, raw_json: source },
           ],
         },
         () => {},
@@ -75,6 +76,11 @@ test(
           false,
         );
       }
+      assert.deepEqual(
+        (await client.query("select raw_json from public.tcg_card_external_sources where card_id='saved-card'")).rows[0]
+          .raw_json,
+        { tcgplayer: source.tcgplayer },
+      );
       const rows = (await client.query('select c.* from public.tcg_cards c join saved_binder b on b.card_id=c.id'))
         .rows;
       assert.equal(rows.length, 1);
