@@ -4,7 +4,7 @@ import AnalyticsPanel from '@/components/analytics/panel';
 import { Button } from '@/components/ui/button';
 import { requireAdmin } from '@/lib/server/feedback';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { invitation, sendInvitations } from './send';
+import { invitation, sendInvitations, sendingIssue } from './send';
 
 export const metadata = { title: 'Holo Folder admin', robots: { index: false, follow: false } };
 
@@ -35,6 +35,7 @@ async function Overview() {
   ]);
   if (error || !s) return <p role="alert">Stats are unavailable. Try again later.</p>;
   const list = contacts.data ?? [];
+  const issue = sendingIssue();
   return (
     <>
       <header>
@@ -97,6 +98,7 @@ async function Overview() {
             {list.some((r) => !r.message_id) && (
               <p role="alert">Some deliveries are unconfirmed. Check Resend before retrying.</p>
             )}
+            {issue && <p className="text-muted-foreground text-sm wrap-anywhere">{issue}</p>}
             <details>
               <summary className="min-h-10 cursor-pointer font-medium">Review invitation</summary>
               <p className="mb-3 text-sm whitespace-pre-line">{invitation}</p>
@@ -106,8 +108,8 @@ async function Overview() {
                   candidates.data.map((r: { user_id: string }) => r.user_id),
                 )}
               >
-                <Button variant="outline" disabled={!candidates.data.length}>
-                  Send {candidates.data.length} invitations
+                <Button variant="outline" disabled={!!issue || !candidates.data.length}>
+                  Send {candidates.data.length} {candidates.data.length === 1 ? 'invitation' : 'invitations'}
                 </Button>
               </form>
             </details>
