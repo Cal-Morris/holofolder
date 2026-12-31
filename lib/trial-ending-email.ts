@@ -1,5 +1,3 @@
-import { BILLING_LIFETIME_PRICE, BILLING_PRICES, billingAmount } from '@/lib/billing';
-
 const HOUR = 60 * 60 * 1000;
 /** Trials ending 40 to 64 hours from the daily run, so every owner falls in exactly one run, around day 5. */
 export const TRIAL_EMAIL_WINDOW_HOURS = { start: 40, end: 64 } as const;
@@ -60,13 +58,8 @@ const trialEndFormat = new Intl.DateTimeFormat('en-GB', {
 });
 const formatTrialEnd = (date: Date) => trialEndFormat.format(date);
 
-export function buildTrialEndingEmail(input: { trialEndsAt: Date; appUrl: string; lifetimeOffered: boolean }) {
+export function buildTrialEndingEmail(input: { trialEndsAt: Date }) {
   const when = formatTrialEnd(input.trialEndsAt);
-  const plans = [
-    `${billingAmount(BILLING_PRICES.month)} a month`,
-    `${billingAmount(BILLING_PRICES.year)} a year`,
-    ...(input.lifetimeOffered ? [`${billingAmount(BILLING_LIFETIME_PRICE)} once for lifetime access`] : []),
-  ];
   const text = `Hi,
 
 Your free Premium trial on Holo Folder ends on ${when} (UK time). Nothing is deleted when it ends, and you don't need to do anything to stay on the free plan.
@@ -74,14 +67,7 @@ Your free Premium trial on Holo Folder ends on ${when} (UK time). Nothing is del
 What you keep for free
 Your binders, every card and wanted entry you've saved, the wanted list, a read-only share link, card and page scanning, offline use and one current price per card, including the basic Show mode price lookup.
 
-What Premium adds, and what you'll lose when the trial ends
-Creating more than four binders, custom page sizes, Partner mode, multi-source price comparison, price history and trend charts, Rising and Breakout highlights, the Analytics view, eBay listings and sold comps, bundle pricing, Show mode deal verdicts and purchase tally, and the developer API and MCP server.
-
-Keeping Premium
-Premium is ${plans.slice(0, -1).join(', ')} or ${plans.at(-1)}. You can choose a plan in Settings, under Plan:
-${input.appUrl}
-
-You can also invite a friend from the same page. When they make an account through your link and save 10 cards, you both get a month of Premium free.
+After the trial, Premium features such as creating additional binders beyond the free allowance, Partner mode and price history will be unavailable. Your trial does not renew and you will not be charged.
 
 Thanks for trying Holo Folder.
 

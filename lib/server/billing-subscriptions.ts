@@ -182,6 +182,11 @@ export async function startCheckout(
           ? { mode: 'payment' as const }
           : {
               mode: 'subscription' as const,
+              custom_text: {
+                submit: {
+                  message: `Renews automatically every ${interval === 'month' ? 'month' : 'year'} until cancelled. Cancel before renewal in Holo Folder under Settings → Plan → Manage billing.`,
+                },
+              },
               subscription_data: { metadata: { app: 'holofolder', owner_user_id: ownerId } },
             }),
         // Stripe takes a discount or the code box, not both. Creator codes are lifetime-only and audience codes

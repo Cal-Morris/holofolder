@@ -47,26 +47,13 @@ describe('selectTrialEmailRecipients', () => {
 });
 
 describe('buildTrialEndingEmail', () => {
-  test('states the end date, plans and invite reward in plain text', () => {
+  test('states the end date, no automatic renewal in plain text', () => {
     const { subject, text } = buildTrialEndingEmail({
       trialEndsAt: new Date('2026-11-16T14:05:00Z'),
-      appUrl: 'https://holofolder.com/app',
-      lifetimeOffered: true,
     });
     assert.equal(subject, 'Your Holo Folder Premium trial ends on Monday 16 November');
     assert.match(text, /ends on Monday 16 November at 14:05 \(UK time\)/);
-    assert.match(text, /£3\.99 a month, £34\.99 a year or £79\.00 once for lifetime access/);
-    assert.match(text, /you both get a month of Premium free/);
-    assert.doesNotMatch(text, /—|–/);
-  });
-
-  test('leaves lifetime out when it is not offered', () => {
-    const { text } = buildTrialEndingEmail({
-      trialEndsAt: new Date('2026-11-16T14:05:00Z'),
-      appUrl: 'https://holofolder.com/app',
-      lifetimeOffered: false,
-    });
-    assert.match(text, /£3\.99 a month or £34\.99 a year\./);
-    assert.doesNotMatch(text, /lifetime/);
+    assert.match(text, /will not be charged/);
+    assert.doesNotMatch(text, /£|invite|upgrade|compare plans/i);
   });
 });

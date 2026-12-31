@@ -10,11 +10,10 @@ import {
   type TrialEmailRecipient,
 } from '@/lib/trial-ending-email';
 
-const APP_URL = 'https://holofolder.com/app';
 const DEFAULT_FROM = 'Holo Folder <hello@mail.holofolder.com>';
 
 type Admin = ReturnType<typeof createAdminClient>;
-type Mail = { apiKey: string; from: string; lifetimeOffered: boolean };
+type Mail = { apiKey: string; from: string };
 
 function isCronRequest(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
@@ -38,8 +37,6 @@ async function emailRecipient(admin: Admin, mail: Mail, recipient: TrialEmailRec
   try {
     const email = buildTrialEndingEmail({
       trialEndsAt: recipient.trialEndsAt,
-      appUrl: APP_URL,
-      lifetimeOffered: mail.lifetimeOffered,
     });
     const messageId = await sendResendEmail({
       apiKey: mail.apiKey,
@@ -76,8 +73,6 @@ async function sendTrialEmails(admin: Admin, mail: Mail, now: Date, testTo: stri
   if (testTo) {
     const email = buildTrialEndingEmail({
       trialEndsAt: recipients[0]?.trialEndsAt ?? window.start,
-      appUrl: APP_URL,
-      lifetimeOffered: mail.lifetimeOffered,
     });
     const messageId = await sendResendEmail({
       apiKey: mail.apiKey,
@@ -117,7 +112,6 @@ export async function GET(request: NextRequest) {
   const mail = {
     apiKey,
     from: process.env.TRIAL_EMAIL_FROM || DEFAULT_FROM,
-    lifetimeOffered: Boolean(process.env.STRIPE_LIFETIME_PRICE_ID),
   };
   return sendTrialEmails(createAdminClient(), mail, new Date(), process.env.TRIAL_EMAIL_TEST_TO?.trim() || undefined);
 }

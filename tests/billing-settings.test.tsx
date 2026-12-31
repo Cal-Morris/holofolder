@@ -77,7 +77,7 @@ test('trial explains its expiry and no automatic charge, with optional purchase 
   assert.match(html, /Free 7-day Premium trial/);
   assert.match(html, /Your trial ends /);
   assert.match(html, /The trial is free and never charges you/);
-  assert.match(html, /Upgrading charges you at checkout and renews until you cancel/);
+  assert.match(html, /renews automatically every month until cancelled/);
   assert.match(html, /£3.99 \/ month/);
   assert.doesNotMatch(html, /Paid access until|>Manage billing</);
   assert.doesNotMatch(render('trial', false), /£3.99/);

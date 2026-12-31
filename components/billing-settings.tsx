@@ -70,7 +70,7 @@ export function BillingSettings({
       <p className="text-muted-foreground text-center text-xs">
         {selected === 'lifetime'
           ? 'Upgrading charges you once at checkout.'
-          : 'Upgrading charges you at checkout and renews until you cancel.'}
+          : `Your subscription starts at checkout and renews automatically every ${selected === 'month' ? 'month' : 'year'} until cancelled. Cancel online in Settings → Plan → Manage billing before your next renewal.`}
       </p>
       <div className="flex flex-wrap justify-center gap-x-1">
         {offer ? (
@@ -157,7 +157,7 @@ export function BillingSettings({
           ) : access?.source === 'subscription' ? (
             <div className="space-y-2">
               <Button className="min-h-11 w-full" disabled={busy} onClick={() => void billing.portal()}>
-                Manage billing
+                Manage billing or cancel subscription
               </Button>
               {billing.lifetimeAvailable ? (
                 <>
