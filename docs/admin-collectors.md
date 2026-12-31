@@ -1,0 +1,11 @@
+# Collector activity and offers
+
+Open /app/admin online with the confirmed admin account. The service-only report ranks the last 30 days of collection changes by actor, including edits to shared collections. A bulk edit counts once. Active days use UK dates. Binder counts belong to the actor. Premium includes trials and grants. Edits measure engagement, not purchase intent. There is no public API or offline copy.
+
+Expand an account to review its activity and any eligible offer. A confirmed free owner needs an edit in the last seven days and either three active days in 30 or at least the configured binder limit. The latter gets the binder template. Other eligible owners get the price history template. A prior feedback invitation or reply excludes the account. Marketing consent recorded before the personalisation disclosure does not qualify. The account can unsubscribe in email preferences or via the link in each message.
+
+Review the recipient and text before sending. Production uses FEEDBACK_RESEND_API_KEY and TRIAL_EMAIL_FROM. Migration 154 rechecks eligibility, address, template and binder counts when reserving one offer per account. An unconfirmed reservation stays blocked. Check Resend before investigating a failure. Provider acceptance does not prove delivery or an upgrade. Recent activity rows disappear after 30 days without an edit. Delivery references remain in feedback_contacts until account deletion.
+
+## UK subscription readiness
+
+The free trial ends without payment. Keep its automated notice free of promotions. The [2026 regulations](https://www.legislation.gov.uk/uksi/2026/1275/made) take effect on 1 January 2027. The [government guidance](https://assets.publishing.service.gov.uk/media/6b198c6032c9f5eec411ecb6/subscription-contracts-rules-guidance.pdf) covers new in-scope subscriptions from that date. Verify the live checkout, durable contract confirmation, renewal reminders, online cancellation and acknowledgement, and initial and qualifying renewal cooling-off notices and refunds. Test monthly and annual subscriptions and discounted first periods separately. Confirm the published privacy notice describes activity use and objections. Do not treat a Stripe portal link alone as evidence that these steps work.

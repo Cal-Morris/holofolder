@@ -1,3 +1,4 @@
+import Collectors from './collectors';
 import { Suspense } from 'react';
 import { Activity, Users, BookOpen, ChartColumn, Mail } from 'lucide-react';
 import AnalyticsPanel from '@/components/analytics/panel';
@@ -52,6 +53,9 @@ async function Overview() {
       >
         <Counts values={{ '24 hours': s.daily, '7 days': s.weekly, '30 days': s.monthly }} />
       </AnalyticsPanel>
+      <Suspense fallback={<p>Loading collectors…</p>}>
+        <Collectors />
+      </Suspense>
       <AnalyticsPanel icon={Users} title="Signups">
         <Counts values={{ '7 days': s.signups, '30 days': s.monthlySignups, 'All accounts': s.accounts }} />
       </AnalyticsPanel>
