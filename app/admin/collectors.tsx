@@ -1,4 +1,4 @@
-import { Users } from 'lucide-react';
+import { Mail, Users } from 'lucide-react';
 import AnalyticsPanel from '@/components/analytics/panel';
 import { Button } from '@/components/ui/button';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -27,10 +27,19 @@ function Person({ row: r }: { row: Collector }) {
         <span className="text-muted-foreground block">
           {r.plan} · {r.days} active days · {r.week} edits in 7 days
         </span>
-        {free && r.binders >= r.allowance && <span className="font-medium">At binder limit · </span>}
+        {free && r.binders >= r.allowance && (
+          <span className="font-medium">At binder limit{r.eligible ? ' · ' : null}</span>
+        )}
         {r.eligible && <span className="text-highlight">Ready to review</span>}
       </summary>
       <div className="mt-3 space-y-2">
+        {r.email && (
+          <Button asChild variant="outline" className="min-h-11">
+            <a href={`mailto:${encodeURIComponent(r.email).replace('%40', '@')}`} aria-label={`Email ${r.email}`}>
+              <Mail aria-hidden="true" /> Email
+            </a>
+          </Button>
+        )}
         <p>
           Last edit {new Date(r.last_edit).toLocaleString('en-GB', { timeZone: 'Europe/London' })} UK · {r.binders}{' '}
           binders owned

@@ -15,3 +15,7 @@ The free trial ends without payment. Keep its automated notice free of promotion
 Collectors request one reply in Feedback and marketing emails. These requests are separate from discount feedback and marketing consent. Under Founder replies in admin, expand the request and write a plain-text response. Answer only the question unless the collector also requested an offer. The composer relies on you to check the wording. It does not generate a discount or change billing.
 
 Migration 155 limits each verified account to one current request. The service-only claim checks the original address, request type, expiry and reservation before sending. Unsubscribing withdraws pending offers. A claim without a provider ID requires a Resend check. Requests stop appearing after 14 days. The question and delivery reference remain until the collector clears the request or deletes their account. No public API or offline storage.
+
+## Direct email
+
+Expand a collector and choose **Email** to open a blank draft in your default mail app for account or support correspondence. This works independently of marketing preferences. Check the sending account before sending. Drafts and delivery stay in your mail app. Use the offer controls for promotions.
