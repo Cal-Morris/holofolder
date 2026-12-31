@@ -16,9 +16,10 @@ export const metadata = {
 async function preference(enabled: boolean) {
   'use server';
   const user = await feedbackUser();
+  const consent = enabled ? new Date().toISOString() : null;
   const { error } = await createAdminClient()
     .from('feedback_contacts')
-    .upsert({ user_id: user.id, opted_in_at: enabled ? new Date().toISOString() : null });
+    .upsert({ user_id: user.id, opted_in_at: consent, ...(enabled ? { personalised_at: consent } : {}) });
   if (error) throw new Error('Unable to save preference');
   revalidatePath('/feedback');
 }
@@ -82,8 +83,9 @@ async function Preferences() {
       <form className="space-y-3" action={preference.bind(null, !data?.opted_in_at)}>
         <h2 className="font-semibold">Marketing emails are {data?.opted_in_at ? 'on' : 'off'}</h2>
         <p className="text-muted-foreground text-sm">
-          Get occasional offers and feedback requests from Holo Folder. You can unsubscribe at any time. Account and
-          security emails are separate.
+          Get occasional offers and feedback requests from Holo Folder. Cal can review your recent collection edits and
+          binder count to choose a relevant offer. You can unsubscribe at any time. Account and security emails are
+          separate.
         </p>
         <Button variant="outline">{data?.opted_in_at ? 'Unsubscribe' : 'Subscribe to marketing emails'}</Button>
       </form>
