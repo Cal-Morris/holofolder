@@ -35,7 +35,7 @@ function Person({ row: r }: { row: Collector }) {
       <div className="mt-3 space-y-2">
         {r.email && (
           <Button asChild variant="outline" className="min-h-11">
-            <a href={`mailto:${encodeURIComponent(r.email).replace('%40', '@')}`} aria-label={`Email ${r.email}`}>
+            <a href={`mailto:${r.email.split('@').map(encodeURIComponent).join('@')}`} aria-label={`Email ${r.email}`}>
               <Mail aria-hidden="true" /> Email
             </a>
           </Button>
