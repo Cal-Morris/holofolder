@@ -1,3 +1,4 @@
+import FounderInbox from './founder';
 import Collectors from './collectors';
 import { Suspense } from 'react';
 import { Activity, Users, BookOpen, ChartColumn, Mail } from 'lucide-react';
@@ -55,6 +56,7 @@ async function Overview() {
       </AnalyticsPanel>
       <Suspense fallback={<p>Loading collectors…</p>}>
         <Collectors />
+        <FounderInbox />
       </Suspense>
       <AnalyticsPanel icon={Users} title="Signups">
         <Counts values={{ '7 days': s.signups, '30 days': s.monthlySignups, 'All accounts': s.accounts }} />

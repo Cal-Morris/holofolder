@@ -1,3 +1,4 @@
+import Founder from './founder';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
@@ -89,6 +90,7 @@ async function Preferences() {
         </p>
         <Button variant="outline">{data?.opted_in_at ? 'Unsubscribe' : 'Subscribe to marketing emails'}</Button>
       </form>
+      <Founder userId={user.id} />
     </>
   );
 }
