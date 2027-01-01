@@ -20,4 +20,4 @@ Migration 155 limits each verified account to one current request. The service-o
 
 ## Direct email
 
-Expand a collector and choose **Email** to open a blank draft in your default mail app for account or support correspondence. This works independently of marketing preferences. Check the sending account before sending. Drafts and delivery stay in your mail app. Use the offer controls for promotions.
+Expand a collector and choose **Draft email**. Pick a template or Blank, edit the subject and message, then choose **Open in Mail**. The default mail app receives the address, subject and body. Use **Copy message** if your mail app truncates a long draft. Each template keeps its own changes while the editor stays mounted. Filtering the collector out or leaving the page discards local edits. This works independently of marketing preferences. Check the sending account before sending. Drafts and delivery stay in your mail app. Use the offer controls for promotions.
