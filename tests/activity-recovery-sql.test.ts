@@ -1,19 +1,25 @@
+import { disposablePostgres } from './disposable-postgres';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-// Explicit isolated local database only. All synthetic fixture mutations roll back.
+// The concurrency case commits synthetic data, so the CI database is a disposable clone.
+const fixture = disposablePostgres();
+const config = fixture
+  ? { ...fixture, database: 'holofolder_fresh_activity' }
+  : {
+      host: '/Users/cal/.local/share/holofolder/issue447-local/s',
+      port: 55647,
+      user: 'activity_test',
+      database: 'postgres',
+    };
+
 test(
   'Activity recovery restores exact legacy rows, refuses stale/ABA, replays once and retains linked history',
   { skip: process.env.ACTIVITY_RECOVERY_SQL !== '1', timeout: 60000 },
   async () => {
     const { Client } = await import('pg');
-    const db = new Client({
-      host: '/Users/cal/.local/share/holofolder/issue447-local/s',
-      port: 55647,
-      user: 'activity_test',
-      database: 'postgres',
-    });
+    const db = new Client(config);
     await db.connect();
     const migration = readFileSync(new URL('../scripts/087_activity_recovery.sql', import.meta.url), 'utf8');
     try {
@@ -69,9 +75,10 @@ test(
       await db.query('DELETE FROM public.pokemon_collection WHERE user_id=$1 AND pokemon_id=1', [owner]);
       await flush();
       const event = (
-        await sql('SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY id DESC LIMIT 1', [
-          owner,
-        ])
+        await sql(
+          'SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY collection_activity.id DESC LIMIT 1',
+          [owner],
+        )
       )[0].id;
       const input = { eventId: event, restoreUnassignedItemIds: [] };
       const preview = await rpc('preview', input);
@@ -124,9 +131,10 @@ test(
       );
       await flush();
       const bulkEvent = (
-        await sql('SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY id DESC LIMIT 1', [
-          owner,
-        ])
+        await sql(
+          'SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY collection_activity.id DESC LIMIT 1',
+          [owner],
+        )
       )[0].id;
       ctx.actor.userId = owner;
       const bulkPreview = await rpc('preview', { eventId: bulkEvent, restoreUnassignedItemIds: [] });
@@ -170,12 +178,6 @@ test(
   { skip: process.env.ACTIVITY_RECOVERY_SQL !== '1', timeout: 30000 },
   async () => {
     const { Client } = await import('pg');
-    const config = {
-      host: '/Users/cal/.local/share/holofolder/issue447-local/s',
-      port: 55647,
-      user: 'activity_test',
-      database: 'postgres',
-    };
     const setup = new Client(config),
       writer = new Client(config),
       recovery = new Client(config);
@@ -222,12 +224,15 @@ test(
       await setup.query("UPDATE public.pokemon_collection SET card_finish='holo' WHERE user_id=$1", [owner]);
       const event = (
         await setup.query(
-          'SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY id DESC LIMIT 1',
+          'SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY collection_activity.id DESC LIMIT 1',
           [owner],
         )
       ).rows[0].id;
       await begin(recovery);
       const preview = await rpc(recovery, 'preview', { eventId: event, restoreUnassignedItemIds: [] });
+      assert.deepEqual(preview.unsupported, []);
+      assert.deepEqual(preview.conflicts, []);
+      assert.match(preview.planToken, /^[a-f0-9]{64}$/);
       await recovery.query('COMMIT');
       await writer.query('BEGIN');
       await writer.query('SELECT id FROM public.pokemon_collection WHERE user_id=$1 FOR UPDATE', [owner]);
@@ -256,12 +261,15 @@ test(
       await setup.query('DELETE FROM public.pokemon_collection WHERE user_id=$1', [owner]);
       const removed = (
         await setup.query(
-          'SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY id DESC LIMIT 1',
+          'SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY collection_activity.id DESC LIMIT 1',
           [owner],
         )
       ).rows[0].id;
       await begin(recovery);
       const plan = await rpc(recovery, 'preview', { eventId: removed, restoreUnassignedItemIds: [] });
+      assert.deepEqual(plan.unsupported, []);
+      assert.deepEqual(plan.conflicts, []);
+      assert.match(plan.planToken, /^[a-f0-9]{64}$/);
       await recovery.query('COMMIT');
       const apply = async (client: InstanceType<typeof Client>) => {
         await begin(client);
