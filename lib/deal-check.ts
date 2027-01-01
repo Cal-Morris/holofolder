@@ -1,3 +1,5 @@
+import type { DisplayCurrency } from '@/lib/pricing-region';
+
 // Deal checker: is this asking price a good buy against the card's market price? Pure and client-safe.
 //
 // Bands, by how far the asking price sits from market (negative = under market):
@@ -69,16 +71,28 @@ export function writeDealThresholds(storage: Pick<Storage, 'setItem'> | undefine
   }
 }
 
-/** Parses what was typed on the keypad ("6", "6.5", "£6,50", "1,200") into an amount, or null. */
-export function parseAskingPrice(input: string): number | null {
-  let text = input.replace(/[^\d.,]/g, '');
-  if (!text) return null;
-  // "6,50" is a decimal comma; "1,200" and "1,200.50" use it for thousands.
-  if (/^\d+,\d{1,2}$/.test(text)) text = text.replace(',', '.');
-  else text = text.replace(/,/g, '');
-  if ((text.match(/\./g) ?? []).length > 1) return null;
+const currencySymbols = { GBP: '£', EUR: '€', USD: '$', JPY: '¥' };
+
+/** Keep the full input intact. Invalid punctuation, signs and extra digits must never turn into another price. */
+export function parseAskingPrice(input: string, currency: DisplayCurrency = 'GBP'): number | null {
+  const symbol = currencySymbols[currency];
+  let text = input.trim();
+  if (text.startsWith(symbol)) text = text.slice(1).trim();
+  else if (text.endsWith(symbol)) text = text.slice(0, -1).trim();
+
+  // A lone comma can group thousands (1,200). Treat a lone dot as a decimal point,
+  // so accidental extra precision like 1.234 cannot multiply an offer by 1,000.
+  if (/^[1-9]\d{0,2}(,\d{3})+(\.\d{1,2})?$/.test(text)) text = text.replaceAll(',', '');
+  else if (/^[1-9]\d{0,2}(\.\d{3})+,\d{1,2}$/.test(text)) text = text.replaceAll('.', '').replace(',', '.');
+  else {
+    if (/^[1-9]\d{0,2}([ \u00a0\u202f]\d{3})+([.,]\d{1,2})?$/.test(text)) text = text.replace(/\s/g, '');
+    if (!/^(?:\d+|\d*[.,]\d{1,2})$/.test(text)) return null;
+    text = text.replace(',', '.');
+  }
+  if (currency === 'JPY' && text.includes('.')) return null;
   const value = Number(text);
-  return Number.isFinite(value) && value > 0 ? value : null;
+  // show_purchases.price is numeric(12, 2).
+  return value > 0 && value < 10_000_000_000 ? value : null;
 }
 
 const roundMoney = (value: number) => Math.round(value * 100) / 100;

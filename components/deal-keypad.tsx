@@ -2,7 +2,9 @@
 
 // The asking-price field and verdict panel shared by the card check (Quick and Show mode) and the bundle check.
 import { useEffect, useRef } from 'react';
-import type { DealCheck, DealVerdict } from '@/lib/deal-check';
+import { parseAskingPrice, type DealCheck, type DealVerdict } from '@/lib/deal-check';
+
+import type { DisplayCurrency } from '@/lib/pricing-region';
 
 const DEAL_VERDICT_TONE: Record<DealVerdict, string> = {
   great: 'bg-emerald-600 text-white',
@@ -103,22 +105,25 @@ export function DealVerdictPanel({
 
 // oxlint-disable-next-line react-doctor/no-multi-comp -- the keypad's verdict, pinned verdict and price field are one UI, imported together by quick-card-check and quick-bundle
 export function DealPriceInput({
+  currency,
   value,
   onChange,
   label = 'Asking price',
-  autoFocus = true,
+  focusOnOpen = true,
 }: {
+  currency: DisplayCurrency;
   value: string;
   onChange: (next: string) => void;
   label?: string;
-  autoFocus?: boolean;
+  focusOnOpen?: boolean;
 }) {
+  const invalid = Boolean(value && !parseAskingPrice(value, currency));
   const inputRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
-    if (!autoFocus) return;
+    if (!focusOnOpen) return;
     const frame = window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
     return () => window.cancelAnimationFrame(frame);
-  }, [autoFocus]);
+  }, [focusOnOpen]);
   return (
     <>
       <label className="border-border/70 bg-background focus-within:border-primary focus-within:ring-primary/30 mb-2 flex h-14 items-center gap-2 rounded-2xl border px-4 focus-within:ring-2">
@@ -126,17 +131,17 @@ export function DealPriceInput({
         <input
           ref={inputRef}
           aria-label={label}
-          inputMode="decimal"
+          inputMode={currency === 'JPY' ? 'numeric' : 'decimal'}
+          aria-invalid={invalid}
           enterKeyHint="done"
           autoComplete="off"
           value={value}
-          onClick={(event) => event.currentTarget.setSelectionRange(value.length, value.length)}
-          onChange={(event) => onChange(event.target.value.replace(/[^\d.,]/g, '').slice(0, 9))}
+          onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
             // "Done" closes the keyboard so the card actions come back into view.
             if (event.key === 'Enter') event.currentTarget.blur();
           }}
-          placeholder="0.00"
+          placeholder={currency === 'JPY' ? '0' : '0.00'}
           className="min-w-0 flex-1 bg-transparent text-right text-2xl font-black tabular-nums outline-none"
         />
         <button
@@ -149,6 +154,13 @@ export function DealPriceInput({
           Done
         </button>
       </label>
+      {invalid && (
+        <p role="status" className="text-destructive text-sm">
+          {currency === 'JPY'
+            ? 'Enter a positive whole yen amount.'
+            : 'Enter a positive amount with up to two decimal places.'}
+        </p>
+      )}
     </>
   );
 }
