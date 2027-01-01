@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planImport, importCatalog, resolveImportRows, type ImportCopy } from '@/lib/collection/import-plan';
+import { createMemoryStore } from '@/lib/offline-store/kv';
+import { createSlotOfflineQueue } from '@/lib/collection/slot-offline-queue';
+import type { SlotCommandSink } from '@/lib/binder-slot-editing';
+import { readSyntheticComplete } from './fixtures/slot-durable-session';
+import {
+  enqueueImport,
+  planImport,
+  importCatalog,
+  resolveImportRows,
+  type ImportCopy,
+} from '@/lib/collection/import-plan';
 import { projectSlotIntent } from '@/lib/collection/slot-optimistic';
 import { normalizeInventorySnapshot, type InventorySnapshot } from '@/lib/domain/inventory';
 import type { SearchCardResult } from '@/lib/pokemon-card-browse';
@@ -160,4 +170,54 @@ test('checks the 5,000-copy limit before expanding an oversized row and excludes
   reads = 0;
   assert.throws(() => resolveImportRows([{ ...row, quantity: 5001 }], resolved), /5,000/);
   assert.equal(reads, 0);
+});
+
+test('a 51-copy import retries only the unconfirmed batch and survives reopening the device queue', async () => {
+  const scope = { accountUserId: OWNER, ownerUserId: OWNER, sessionId: 'session' };
+  const queueScope = { deviceId: 'device', workspaceId: 'holofolder', accountId: OWNER, ownerUserId: OWNER };
+  const copies = Array.from({ length: 51 }, () => copy('synthetic-charizard-ex', [6]));
+  const selected = importCatalog(copies);
+  const { intents } = planImport({ snapshot: snapshot(), collectionId: BINDER, copies, context, newId: ids() });
+  const pending = { scope, collectionId: BINDER, intents, accepted: 0 };
+  for (const mode of ['rejected', 'lost-receipt', 'wrong-receipt']) {
+    const store = createMemoryStore();
+    const queue = createSlotOfflineQueue(store, queueScope);
+    await queue.saveSnapshot(await readSyntheticComplete(snapshot()));
+    const calls: string[] = [];
+    const receive: SlotCommandSink = async ({ intent }) => {
+      const operationId = intent.request.operationId;
+      calls.push(operationId);
+      if (calls.length === 2 && mode === 'rejected') throw new Error('queue_storage_unavailable');
+      await queue.enqueue(intent, selected);
+      if (calls.length === 2 && mode === 'lost-receipt') throw new Error('lost receipt');
+      return {
+        status: 'saved-on-device',
+        operationId: calls.length === 2 ? 'wrong' : operationId,
+        refreshError: calls.length === 1 ? 'Could not refresh' : null,
+      };
+    };
+    const failure = await enqueueImport(pending, scope, receive, selected);
+    assert.ok(failure);
+    assert.equal(failure.remaining.accepted, 50);
+    assert.deepEqual(failure.remaining.intents, [intents[1]]);
+    for (const key of ['sessionId', 'ownerUserId', 'accountUserId']) {
+      await assert.rejects(
+        enqueueImport(failure.remaining, { ...scope, [key]: 'different' }, receive, selected),
+        /inactive/,
+      );
+    }
+    assert.equal(await enqueueImport(failure.remaining, scope, receive, selected), null);
+    assert.deepEqual(
+      calls,
+      [intents[0], intents[1], intents[1]].map((i) => i.request.operationId),
+    );
+    const record = await createSlotOfflineQueue(store, queueScope).read();
+    assert.deepEqual(
+      record.pending.map((p) => p.intent),
+      intents,
+    );
+    const imported = record.optimistic!.items.filter((i) => i.id !== 'held');
+    assert.equal(imported.length, 51);
+    assert.equal(new Set(imported.map((i) => i.id)).size, 51);
+  }
 });

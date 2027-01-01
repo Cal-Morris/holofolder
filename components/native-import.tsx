@@ -18,11 +18,20 @@ import {
   type ImportSource,
 } from '@/lib/collection-import';
 import type { ImportResolution } from '@/lib/collection-import-resolve';
-import { importCatalog, planImport, resolveImportRows, type ImportCopy } from '@/lib/collection/import-plan';
+import { slotDraftFailureMessage } from '@/lib/slot-draft-failure';
+import {
+  enqueueImport,
+  importCatalog,
+  planImport,
+  resolveImportRows,
+  type ImportCopy,
+  type PendingImport,
+} from '@/lib/collection/import-plan';
 import type { NativeConsumerBinding } from '@/lib/collection/native-card-consumers';
 
 type Acquire = NonNullable<NativeConsumerBinding['acquire']>;
 interface Review {
+  retry?: PendingImport;
   source: ImportSource;
   assumedEnglish: boolean;
   copies: ImportCopy[];
@@ -89,20 +98,23 @@ export default function NativeImport({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const saving = useRef(false);
   const [review, setReview] = useState<Review | null>(null);
 
-  const plan = (copies: ImportCopy[]) => {
+  const retry = review?.retry;
+  const acquireCurrent = () => {
     const admission = latest.current();
     if (!admission || admission.read.evidence.kind === 'unavailable')
       throw new Error('Your binder isn’t ready yet. Close this and try again in a moment.');
-    const plan = planImport({
-      snapshot: admission.read.evidence.snapshot,
+    return { ...admission, snapshot: admission.read.evidence.snapshot };
+  };
+  const plan = (copies: ImportCopy[], admission: ReturnType<typeof acquireCurrent>) =>
+    planImport({
+      snapshot: admission.snapshot,
       collectionId,
       copies,
       context: admission.context,
     });
-    return { admission, plan };
-  };
 
   async function readFile(file: File) {
     const request = ++generation.current;
@@ -127,7 +139,7 @@ export default function NativeImport({
       );
       if (!active()) return;
       const { copies, skipped } = resolveImportRows(rows, resolved);
-      const { plan: planned } = plan(copies);
+      const planned = plan(copies, acquireCurrent());
       setReview({
         source,
         assumedEnglish: source === 'generic' && document.mapping.language === undefined,
@@ -147,28 +159,37 @@ export default function NativeImport({
   }
 
   async function addCards() {
-    if (!review) return;
+    if (!review || saving.current) return;
+    saving.current = true;
     setBusy(true);
     setMessage('');
     try {
-      // Planned again on what this device shows now, so edits made since the review are respected.
-      const { admission, plan: planned } = plan(review.copies);
-      const selected = importCatalog(review.copies);
-      for (const intent of planned.intents)
-        // oxlint-disable-next-line react-doctor/async-await-in-loop -- each batch is planned on the one before, so they queue in order
-        await admission.receive(
-          { scope: { ownerUserId: admission.read.scope.ownerUserId, collectionId, slotId: null }, intent },
-          selected,
-        );
-      toast(`Added ${plural(review.copies.length, 'card')} to ${binderName}`);
-      onClose();
-    } catch (error) {
-      if (alive.current) {
-        setMessage(
-          error instanceof Error ? error.message : 'Couldn’t add the cards. Nothing after the error was added.',
-        );
-        setBusy(false);
+      const admission = acquireCurrent();
+      // Replan once after review, then retain the exact unconfirmed batches on retry.
+      const pending = retry ?? {
+        scope: admission.read.scope,
+        collectionId,
+        intents: plan(review.copies, admission).intents,
+        accepted: 0,
+      };
+      const failure = await enqueueImport(
+        pending,
+        admission.read.scope,
+        admission.receive,
+        importCatalog(review.copies),
+      );
+      if (failure && alive.current) {
+        setReview({ ...review, retry: failure.remaining });
+        setMessage(slotDraftFailureMessage(failure.error));
+      } else if (alive.current) {
+        toast(`Added ${plural(review.copies.length, 'card')} to ${binderName}`);
+        onClose();
       }
+    } catch (error) {
+      if (alive.current) setMessage(error instanceof Error ? error.message : 'Couldn’t add the cards.');
+    } finally {
+      saving.current = false;
+      if (alive.current) setBusy(false);
     }
   }
 
@@ -228,11 +249,19 @@ export default function NativeImport({
         )}
         {review && (
           <section aria-label="Import preview" className="space-y-3 break-words">
-            <p className="font-medium">
-              {review.source === 'generic' ? 'From a spreadsheet' : `From ${IMPORT_SOURCE_NAMES[review.source]}`}:{' '}
-              {plural(review.copies.length, 'card')} ready to add to {binderName}.
-            </p>
-            {review.copies.length > 0 && (
+            {retry ? (
+              <p role="status" className="font-medium">
+                This device confirmed {retry.accepted} of {plural(review.copies.length, 'card')}. Retry only the
+                remaining {plural(review.copies.length - retry.accepted, 'card')}. Selecting the file again starts a new
+                import and can add duplicates.
+              </p>
+            ) : (
+              <p className="font-medium">
+                {review.source === 'generic' ? 'From a spreadsheet' : `From ${IMPORT_SOURCE_NAMES[review.source]}`}:{' '}
+                {plural(review.copies.length, 'card')} ready to add to {binderName}.
+              </p>
+            )}
+            {!retry && review.copies.length > 0 && (
               <ul className="list-disc space-y-1 pl-5">
                 {review.plan.filled > 0 && (
                   <li>
@@ -291,7 +320,11 @@ export default function NativeImport({
       {review && review.copies.length > 0 && (
         <OverlayFooter className="p-4">
           <Button className="min-h-11 w-full" disabled={busy} onClick={() => void addCards()}>
-            {busy ? 'Adding cards…' : `Add ${plural(review.copies.length, 'card')}`}
+            {busy
+              ? 'Adding cards…'
+              : retry
+                ? `Retry ${plural(review.copies.length - retry.accepted, 'card')}`
+                : `Add ${plural(review.copies.length, 'card')}`}
           </Button>
         </OverlayFooter>
       )}

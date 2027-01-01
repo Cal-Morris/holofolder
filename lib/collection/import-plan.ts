@@ -2,6 +2,8 @@
 // and the intents go through the device queue like every other binder edit. Each raw card fills the open binder's empty
 // pocket made for it (filling a matching want), else gets a new pocket at the end. A second copy of a card the binder
 // already holds, and every graded copy, is added to the collection without a pocket.
+import type { SlotCommandSink } from '@/lib/binder-slot-editing';
+import type { CollectionNavigationScope } from '@/lib/collection-navigation';
 import type { ImportRow } from '@/lib/collection-import';
 import type { ImportResolution } from '@/lib/collection-import-resolve';
 import type { CardFinish, CardLanguage } from '@/lib/domain/cards';
@@ -176,4 +178,42 @@ export function planImport({
     state = projectSlotIntent(state, intent, resolve);
   }
   return plan;
+}
+
+export interface PendingImport {
+  scope: CollectionNavigationScope;
+  collectionId: string;
+  intents: ImportPlan['intents'];
+  accepted: number;
+}
+
+/** Keep the original operation and copy IDs even when local acceptance could not be confirmed. */
+export async function enqueueImport(
+  pending: PendingImport,
+  scope: CollectionNavigationScope,
+  receive: SlotCommandSink,
+  selected: InventoryCatalogResolver,
+) {
+  if (
+    pending.scope.sessionId !== scope.sessionId ||
+    pending.scope.accountUserId !== scope.accountUserId ||
+    pending.scope.ownerUserId !== scope.ownerUserId
+  )
+    throw new Error('inactive-or-unavailable-session');
+  let accepted = pending.accepted;
+  for (const [index, intent] of pending.intents.entries()) {
+    try {
+      // oxlint-disable-next-line react-doctor/async-await-in-loop -- each batch depends on its predecessor
+      const receipt = await receive(
+        { scope: { ownerUserId: scope.ownerUserId, collectionId: pending.collectionId, slotId: null }, intent },
+        selected,
+      );
+      if (receipt?.status !== 'saved-on-device' || receipt.operationId !== intent.request.operationId)
+        throw new Error('invalid-local-acceptance');
+      accepted += intent.request.commands.length;
+    } catch (error) {
+      return { error, remaining: { ...pending, accepted, intents: pending.intents.slice(index) } };
+    }
+  }
+  return null;
 }
