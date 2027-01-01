@@ -166,9 +166,12 @@ function QuickCardScannerCamera({
     warmPictureScanner();
   }, [isOnline]);
 
+  const activeRead = useRef<AbortController | null>(null);
+  useEffect(() => () => activeRead.current?.abort(), []);
   const closeSafely = useCallback(() => {
-    if (!busy || onReadStarted) onClose();
-  }, [busy, onClose, onReadStarted]);
+    activeRead.current?.abort();
+    onClose();
+  }, [onClose]);
   useOverlay(!managedContainerRef, closeSafely, { containerRef, autoFocus: false });
 
   /** Freezes the scan's destination as the read begins; false when it can't be. */
@@ -182,7 +185,8 @@ function QuickCardScannerCamera({
   }, [onReadStarted]);
 
   const typeInstead = useCallback(() => {
-    if (busy) return;
+    activeRead.current?.abort();
+    send({ type: 'done' });
     if (!captureDestination()) return void send({ type: 'refused', problem: destinationProblem });
     if (onReadStarted) {
       void getOfflineCards()
@@ -196,7 +200,7 @@ function QuickCardScannerCamera({
           }),
         );
     } else onResult({ outcome: { kind: 'unread', query: '' }, readerUnavailable: false, offline: !isOnline });
-  }, [busy, isOnline, onResult, onReadStarted, getOfflineCards, captureDestination, send]);
+  }, [isOnline, onResult, onReadStarted, getOfflineCards, captureDestination, send]);
 
   /** Reads up to `count` frames from `nextFrame` (camera captures or one chosen photo), then looks the card up. */
   const readFrames = useCallback(
@@ -204,16 +208,21 @@ function QuickCardScannerCamera({
       // Turned away while another read runs (a double tap, or a photo chosen mid-read).
       if (!send({ type: 'start', frames: count })) return;
       if (!captureDestination()) return void send({ type: 'refused', problem: destinationProblem });
+      const controller = new AbortController();
+      activeRead.current = controller;
+      const { signal } = controller;
       const frames: Array<CardTextSignals | null> = [];
       let readerFailures = 0;
       let picture: Promise<PictureScan | null> | null = null;
       try {
         for (let index = 0; index < count; index += 1) {
+          if (signal.aborted) return;
           send({ type: 'frame', frame: index + 1 });
           try {
             const image = await nextFrame(index);
+            if (signal.aborted) return;
             // The picture is matched once, on the first frame, in its own worker while the text is read.
-            picture ??= matchCardPicture(image).catch(() => null);
+            picture ??= matchCardPicture(image, signal).catch(() => null);
             frames.push(
               await withTimeout(
                 recognizeCardTextSignalsFromImage(image, {
@@ -227,20 +236,23 @@ function QuickCardScannerCamera({
             readerFailures += 1;
             console.info('[holofolder] Card scan frame not read:', error);
           }
+          if (signal.aborted) return;
           if (isScanReadComplete(mergeCardTextSignals(frames))) break;
           if (index < count - 1) await delay(SCAN_FRAME_GAP_MS);
         }
 
         const scanned = readScannedCard(mergeCardTextSignals(frames));
         send({ type: 'match' });
-        const pictured = picture ? await picture : null;
+        const pictured = picture ? await withTimeout(picture, SCAN_FRAME_TIMEOUT_MS).catch(() => null) : null;
+        if (signal.aborted) return;
         const readerUnavailable = frames.length === 0 && readerFailures > 0;
         if (pictured?.matches.length) {
           const decision = decidePictureScan(
-            await resolvePictureCandidates(pictured.matches, getPictureScannerLanguages(), getOfflineCards),
+            await resolvePictureCandidates(pictured.matches, getPictureScannerLanguages(), getOfflineCards, signal),
             scanned,
             confidentPicture(pictured.matches),
           );
+          if (signal.aborted) return;
           const offline = !isOnline;
           const result = pictureScanResult(decision, scanned, { native: !!onReadStarted, readerUnavailable, offline });
           if (result) {
@@ -249,7 +261,8 @@ function QuickCardScannerCamera({
             return;
           }
         }
-        const { cards, offline } = await searchCards(scanned.query, isOnline, getOfflineCards, !!onReadStarted);
+        const { cards, offline } = await searchCards(scanned.query, isOnline, getOfflineCards, !!onReadStarted, signal);
+        if (signal.aborted) return;
         const outcome = decideScanOutcome(cards, scanned, lookupPokemon);
         trackGoogleEvent('card_scanned', { outcome: outcome.kind, offline });
         onResult({
@@ -260,6 +273,7 @@ function QuickCardScannerCamera({
           offline,
         });
       } catch (error) {
+        if (signal.aborted) return;
         console.info('[holofolder] Card scan failed:', error);
         onResult({
           outcome: { kind: 'unread', query: readScannedCard(mergeCardTextSignals(frames)).query },
@@ -267,7 +281,7 @@ function QuickCardScannerCamera({
           offline: !isOnline,
         });
       } finally {
-        send({ type: 'done' });
+        if (!signal.aborted) send({ type: 'done' });
       }
     },
     [getOfflineCards, isOnline, onResult, onReadStarted, captureDestination, send],
@@ -282,13 +296,16 @@ function QuickCardScannerCamera({
 
   const readPhoto = useCallback(
     async (file: File) => {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
-      await readFrames(1, async () => dataUrl);
+      await readFrames(
+        1,
+        () =>
+          new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(file);
+          }),
+      );
     },
     [readFrames],
   );
@@ -311,7 +328,6 @@ function QuickCardScannerCamera({
           <OverlayCloseButton
             label="Close scanner"
             onClick={closeSafely}
-            disabled={busy && !onReadStarted}
             className="h-12 w-12 bg-white/10 hover:bg-white/10 disabled:opacity-40"
             iconClassName="h-5 w-5"
           />
@@ -359,7 +375,6 @@ function QuickCardScannerCamera({
             <button
               type="button"
               onClick={typeInstead}
-              disabled={busy}
               className="flex h-14 shrink-0 items-center gap-2 rounded-2xl border border-white/20 px-4 text-sm font-semibold disabled:opacity-40"
             >
               <Keyboard className="h-4 w-4" aria-hidden />
