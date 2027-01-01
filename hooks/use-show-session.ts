@@ -35,11 +35,17 @@ export function useScopedShowSession(scope?: CollectionNavigationScope) {
   useEffect(() => {
     if (!store) return;
     let sequence = 0;
+    let warnedAboutSync = false;
     const refresh = () => {
       const request = ++sequence;
       void store.read(Date.now()).then(
-        ({ session }) => {
-          if (sequence === request) setLoaded({ store, session });
+        ({ session, queue }) => {
+          if (sequence !== request) return;
+          setLoaded({ store, session });
+          if (queue.length && !navigator.locks && !warnedAboutSync) {
+            warnedAboutSync = true;
+            toast('Show purchases are saved here. Update this browser to sync them to your account.', 'error');
+          }
         },
         () => {
           if (sequence === request) toast('Couldn’t read this show’s tally on this device.', 'error');
