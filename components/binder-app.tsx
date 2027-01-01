@@ -3,8 +3,7 @@ import { toast } from '@/components/ui/toast';
 import {
   CHECKED_STARTUP_TIMEOUT_MS,
   CHECKED_STARTUP_TIMEOUT_ERROR,
-  resetStartupCaches,
-  STARTUP_RESET_KEY,
+  claimStartupRetry,
 } from '@/lib/startup-cache-reset';
 
 import {
@@ -367,31 +366,15 @@ export default function BinderApp(props: BinderAppProps) {
     (reason: string) => {
       if (!navigator.onLine || opened) return;
       setStartupError(reason);
-      try {
-        if (sessionStorage.getItem(STARTUP_RESET_KEY)) return;
-        sessionStorage.setItem(STARTUP_RESET_KEY, '1');
-      } catch {
-        return;
-      } // Without a durable guard, never risk a reload loop.
+      if (!claimStartupRetry()) return;
       setResetting(true);
-      let deadline: ReturnType<typeof setTimeout>;
-      void Promise.race([
-        resetStartupCaches(),
-        new Promise<void>((_, reject) => {
-          deadline = setTimeout(() => reject(new Error('offline_cache_reset_timed_out')), 3000);
-        }),
-      ])
-        .catch(() => {})
-        .finally(() => {
-          clearTimeout(deadline);
-          window.location.reload();
-        });
+      window.location.reload();
     },
     [opened],
   );
   const failStartupLater = useEffectEvent((reason: string) => failStartup(reason));
   useEffect(() => {
-    // Only storage that hangs after the account check passed is reset. A check still retrying (dead Wi-Fi)
+    // Only storage that hangs after the account check passed is retried. A check still retrying (dead Wi-Fi)
     // keeps the saved copy on screen instead.
     if (!nativeHost || opened || !scope || paintableSession === scope.sessionId || !startupOnline || !navigator.onLine)
       return;
@@ -407,9 +390,7 @@ export default function BinderApp(props: BinderAppProps) {
   if (startupError && startupOnline && !opened)
     return (
       <main className="bg-background text-foreground flex min-h-dvh flex-col gap-3 px-4 pt-[calc(env(safe-area-inset-top,0px)+1rem)] pb-[var(--dock-clearance)]">
-        <p role="alert">
-          {resetting ? 'Clearing offline data and reopening storage…' : `Could not open storage: ${startupError}`}
-        </p>
+        <p role="alert">{resetting ? 'Reopening storage…' : `Could not open storage: ${startupError}`}</p>
         {!resetting && (
           <button
             type="button"

@@ -206,13 +206,6 @@
       "failure": "Error: expect(locator).toBeVisible() failed — locator('button[data-dex-id=\"1\"]').first()"
     },
     {
-      "file": "browser-command.e2e.ts",
-      "title": ["owner teardown during in-flight command retains lease and rejects late response"],
-      "cause": "stale-selector-or-flow",
-      "batch": 3,
-      "failure": "Error: expect(locator).toBeVisible() failed — getByRole('alert').filter({ hasText: 'Could not open storage' })"
-    },
-    {
       "file": "browser-host.e2e.ts",
       "title": ["online startup 503 resets once and reports the second failure"],
       "cause": "stale-selector-or-flow",

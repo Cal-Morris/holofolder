@@ -362,6 +362,10 @@ async function precacheAppShell() {
 
   const [html, cache] = await Promise.all([response.clone().text(), caches.open(APP_SHELL_CACHE)]);
   const assetUrls = getAppShellAssetUrls(html);
+  const scripts = assetUrls.filter((url) => /\.js(?:\?|$)/.test(url));
+  if (!scripts.length || !response.headers.get('content-type')?.includes('text/html')) {
+    throw new Error('App shell is missing its boot scripts');
+  }
   await cache.addAll(await uncachedUrls(cache, assetUrls));
 
   const cssUrls = assetUrls.filter((assetUrl) => /\.css(?:\?|$)/.test(assetUrl));
@@ -371,10 +375,7 @@ async function precacheAppShell() {
   const fontUrls = cssUrls.flatMap((cssUrl, index) => getStylesheetFontUrls(stylesheets[index], cssUrl));
   // oxlint-disable-next-line react-doctor/async-parallel -- each step reads the previous step's cache writes; the shell HTML goes in last.
   await cache.addAll(await uncachedUrls(cache, [...new Set(fontUrls)]));
-  await precacheLazyChunks(
-    cache,
-    assetUrls.filter((assetUrl) => /\.js(?:\?|$)/.test(assetUrl)),
-  ).catch(() => undefined);
+  await precacheLazyChunks(cache, scripts).catch(() => undefined);
   await cache.put(APP_SHELL_URL, response);
   lastAppShellRefreshAt = Date.now();
 }
@@ -555,8 +556,8 @@ self.addEventListener('install', (event) => {
       .open(APP_SHELL_CACHE)
       .then((cache) => cache.addAll(APP_SHELL_ASSETS.map((asset) => new Request(asset, { cache: 'reload' }))))
       .catch(() => undefined)
+      // A rejected install leaves the previous worker and its working shell in control.
       .then(() => precacheAppShell())
-      .catch(() => undefined)
       .then(() => self.skipWaiting()),
   );
 });
