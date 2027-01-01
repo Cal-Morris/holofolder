@@ -75,9 +75,10 @@ test(
       await db.query('DELETE FROM public.pokemon_collection WHERE user_id=$1 AND pokemon_id=1', [owner]);
       await flush();
       const event = (
-        await sql('SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY id DESC LIMIT 1', [
-          owner,
-        ])
+        await sql(
+          'SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY collection_activity.id DESC LIMIT 1',
+          [owner],
+        )
       )[0].id;
       const input = { eventId: event, restoreUnassignedItemIds: [] };
       const preview = await rpc('preview', input);
@@ -130,9 +131,10 @@ test(
       );
       await flush();
       const bulkEvent = (
-        await sql('SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY id DESC LIMIT 1', [
-          owner,
-        ])
+        await sql(
+          'SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY collection_activity.id DESC LIMIT 1',
+          [owner],
+        )
       )[0].id;
       ctx.actor.userId = owner;
       const bulkPreview = await rpc('preview', { eventId: bulkEvent, restoreUnassignedItemIds: [] });
@@ -222,12 +224,15 @@ test(
       await setup.query("UPDATE public.pokemon_collection SET card_finish='holo' WHERE user_id=$1", [owner]);
       const event = (
         await setup.query(
-          'SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY id DESC LIMIT 1',
+          'SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY collection_activity.id DESC LIMIT 1',
           [owner],
         )
       ).rows[0].id;
       await begin(recovery);
       const preview = await rpc(recovery, 'preview', { eventId: event, restoreUnassignedItemIds: [] });
+      assert.deepEqual(preview.unsupported, []);
+      assert.deepEqual(preview.conflicts, []);
+      assert.match(preview.planToken, /^[a-f0-9]{64}$/);
       await recovery.query('COMMIT');
       await writer.query('BEGIN');
       await writer.query('SELECT id FROM public.pokemon_collection WHERE user_id=$1 FOR UPDATE', [owner]);
@@ -256,12 +261,15 @@ test(
       await setup.query('DELETE FROM public.pokemon_collection WHERE user_id=$1', [owner]);
       const removed = (
         await setup.query(
-          'SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY id DESC LIMIT 1',
+          'SELECT id::text FROM public.collection_activity WHERE owner_user_id=$1 ORDER BY collection_activity.id DESC LIMIT 1',
           [owner],
         )
       ).rows[0].id;
       await begin(recovery);
       const plan = await rpc(recovery, 'preview', { eventId: removed, restoreUnassignedItemIds: [] });
+      assert.deepEqual(plan.unsupported, []);
+      assert.deepEqual(plan.conflicts, []);
+      assert.match(plan.planToken, /^[a-f0-9]{64}$/);
       await recovery.query('COMMIT');
       const apply = async (client: InstanceType<typeof Client>) => {
         await begin(client);
