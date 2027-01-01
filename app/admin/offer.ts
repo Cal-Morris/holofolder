@@ -15,7 +15,12 @@ export type Collector = {
   accepted: boolean;
 };
 
-export function offerFor({ binders, allowance }: Pick<Collector, 'binders' | 'allowance'>) {
+export function offerFor({
+  binders,
+  allowance,
+  plan = 'Free',
+}: Pick<Collector, 'binders' | 'allowance'> & { plan?: string }) {
+  if (plan !== 'Free') return { subject: 'A personal offer from Holo Folder', text: '', kind: 'personal' };
   const full = binders >= allowance;
   const subject = full ? 'Room for another binder in Holo Folder' : 'See how your Holo Folder collection changes';
   const intro = full
@@ -24,14 +29,35 @@ export function offerFor({ binders, allowance }: Pick<Collector, 'binders' | 'al
   return {
     kind: full ? 'binders' : 'insights',
     subject,
+    text: `${intro}
+
+You can compare plans in Settings under Plan at https://holofolder.com/app. Monthly and annual subscriptions renew automatically until cancelled in Manage billing.`,
+  };
+}
+
+export const footer = `Cal at Holo Folder
+
+You opted in to personalised Holo Folder emails. Unsubscribe at https://holofolder.com/app/feedback/unsubscribe?token=`;
+
+export function composeOffer(form: FormData) {
+  const subject = form.get('subject');
+  const body = form.get('body');
+  if (
+    typeof subject !== 'string' ||
+    !subject.trim() ||
+    subject.length > 150 ||
+    /[\r\n]/.test(subject) ||
+    typeof body !== 'string' ||
+    !body.trim() ||
+    body.length > 3000
+  )
+    return null;
+  return {
+    subject: subject.trim(),
     text: `Hi,
 
-${intro}
+${body.trim()}
 
-You can compare plans in Settings under Plan at https://holofolder.com/app. Monthly and annual subscriptions renew automatically until cancelled in Manage billing.
-
-Cal at Holo Folder
-
-You opted in to personalised Holo Folder emails. Unsubscribe at https://holofolder.com/app/feedback/unsubscribe?token=`,
+${footer}`,
   };
 }

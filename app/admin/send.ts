@@ -1,4 +1,4 @@
-import { offerFor } from './offer';
+import { composeOffer } from './offer';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/server/feedback';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -60,34 +60,45 @@ export async function sendInvitations(ids: string[]) {
   revalidatePath('/admin');
 }
 
-export async function sendOffer(id: string, email: string, binders: number, allowance: number) {
+export async function sendOffer(
+  id: string,
+  email: string,
+  binders: number,
+  allowance: number,
+  plan: string,
+  previous: string | null,
+  form: FormData,
+) {
   'use server';
   await requireAdmin();
   const apiKey = process.env.FEEDBACK_RESEND_API_KEY;
-  if (!apiKey || process.env.VERCEL_ENV !== 'production') throw new Error('Email unavailable');
+  const offer = composeOffer(form);
+  if (!apiKey || process.env.VERCEL_ENV !== 'production' || !offer)
+    throw new Error('Check email settings and offer details.');
   const db = createAdminClient();
-  const offer = offerFor({ binders, allowance });
-  const { data: token, error } = await db.rpc('claim_collector_offer', {
-    target: id,
-    recipient: email,
-    kind: offer.kind,
-    total: binders,
-    cap: allowance,
-  });
-  if (error) throw new Error('Could not reserve email');
-  if (token) {
-    try {
-      const message = await sendResendEmail({
-        apiKey,
-        from: process.env.TRIAL_EMAIL_FROM || 'Holo Folder <hello@mail.holofolder.com>',
-        to: email,
-        subject: offer.subject,
-        text: offer.text + token,
-        idempotencyKey: 'collector-offer/' + id,
-      });
-      await db.from('feedback_contacts').update({ offer_message_id: message }).eq('user_id', id);
-    } finally {
-      revalidatePath('/admin');
-    }
-  } else revalidatePath('/admin');
+  const { data: claim, error } = await db
+    .rpc('reserve_collector_offer', {
+      target: id,
+      recipient: email,
+      previous,
+      expected_plan: plan,
+      total: binders,
+      cap: allowance,
+    })
+    .maybeSingle<{ send_id: string; token: string }>();
+  if (error || !claim) throw new Error('Offer unavailable or already submitted. Refresh the Growth Centre.');
+  try {
+    const message = await sendResendEmail({
+      apiKey,
+      from: process.env.TRIAL_EMAIL_FROM || 'Holo Folder <hello@mail.holofolder.com>',
+      to: email,
+      subject: offer.subject,
+      text: offer.text + claim.token,
+      idempotencyKey: 'collector-offer/' + claim.send_id,
+    });
+    const saved = await db.from('collector_offers').update({ message_id: message }).eq('id', claim.send_id);
+    if (saved.error) throw new Error('Check delivery in Resend.');
+  } finally {
+    revalidatePath('/admin');
+  }
 }
