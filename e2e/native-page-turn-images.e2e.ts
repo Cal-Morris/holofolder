@@ -132,16 +132,22 @@ test('native page turns paint warmed pocket images and skip legacy artwork', asy
     page.evaluate(async (label) => {
       (document.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement).click();
       const missing: number[] = [];
+      const flashes: number[] = [];
       const start = performance.now();
       while (performance.now() - start < 600) {
         const images = Array.from(document.querySelectorAll<HTMLImageElement>('[data-binder-page] img'));
-        missing.push(images.filter((image) => !image.complete || !image.naturalWidth).length);
+        const grid = document.querySelector('[data-page-turn-ms]');
+        if (!grid || getComputedStyle(grid).opacity !== '1' || document.querySelector('[aria-label="Page loading"]')) {
+          flashes.push(missing.length);
+        }
+        missing.push(9 - images.filter((image) => image.complete && image.naturalWidth > 0).length);
         await new Promise(requestAnimationFrame);
       }
-      return { missing, page: document.querySelector('[data-binder-page]')?.getAttribute('data-binder-page') };
+      return { missing, flashes, page: document.querySelector('[data-binder-page]')?.getAttribute('data-binder-page') };
     }, label);
   const next = await turn('Next binder page');
   expect(next.page).toBe('2');
+  expect(next.flashes).toEqual([]);
   expect(
     next.missing.every((count) => count === 0),
     `unloaded pockets per frame: ${next.missing}`,
@@ -153,6 +159,7 @@ test('native page turns paint warmed pocket images and skip legacy artwork', asy
   const before = requests.length;
   const back = await turn('Previous binder page');
   expect(back.page).toBe('1');
+  expect(back.flashes).toEqual([]);
   expect(back.missing.every((count) => count === 0)).toBe(true);
   expect(requests.slice(before), 'returning to a retained page reloads nothing').toEqual([]);
   // Native pockets never fall back to the empty legacy list's dex-order artwork.

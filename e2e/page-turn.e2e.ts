@@ -205,7 +205,7 @@ test.describe('binder page turn', () => {
         }
         return minimum;
       });
-    expect(minimumOpacity).toBeGreaterThanOrEqual(0.85);
+    expect(minimumOpacity).toBe(1);
     await expect(page.getByRole('spinbutton', { name: 'Binder page number' })).toHaveValue('2');
   });
 

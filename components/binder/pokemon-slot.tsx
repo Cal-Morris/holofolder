@@ -421,7 +421,7 @@ export const PokemonSlot = memo(function PokemonSlot({
               className={`h-full w-full ${didFallbackPreviewImage ? 'object-contain p-3 opacity-85' : 'object-cover'} ${previewToneClass}`}
               loading="eager"
               fetchPriority={priority ? 'high' : 'auto'}
-              decoding="async"
+              decoding="sync"
               draggable={false}
               onLoad={() => setLoadedPreviewImage(previewImageSrc)}
               onError={handlePreviewImageError}
@@ -459,7 +459,7 @@ export const PokemonSlot = memo(function PokemonSlot({
               className={`h-full w-full ${previewFitClass} ${previewToneClass} transition-transform duration-150 group-hover:scale-[1.025]`}
               loading="eager"
               fetchPriority={priority ? 'high' : 'auto'}
-              decoding="async"
+              decoding="sync"
               draggable={false}
               onLoad={() => setLoadedPreviewImage(previewImageSrc)}
               onError={handlePreviewImageError}

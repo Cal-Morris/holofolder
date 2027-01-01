@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef } from 'react';
-// oxlint-disable-next-line react-doctor/no-flush-sync -- page turns must commit before the animation or snapshot starts.
+// oxlint-disable-next-line react-doctor/no-flush-sync -- view changes must commit before the animation or snapshot starts.
 import { flushSync } from 'react-dom';
-import { PAGE_TURN_EASING, PAGE_TURN_MS } from '@/lib/binder-page-turn';
 
 export function useNavigationTransition(reducedMotion: boolean) {
   const active = useRef<{ cancel: () => void } | null>(null);
@@ -14,25 +13,24 @@ export function useNavigationTransition(reducedMotion: boolean) {
       active.current?.cancel();
       active.current = null;
       // React's preference update may still be pending on the first click.
-      if (!element || reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (direction || !element || reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         update();
         return;
       }
 
-      // Page turns must commit before snapshot capture can stall input and scrolling.
-      // Keep the live grid interactive; snapshots are only useful for switching views.
-      if (direction || !document.startViewTransition) {
+      // Keep the binder at full opacity. Only dock view changes crossfade.
+      if (!document.startViewTransition) {
         flushSync(update);
         const animation = element.animate([{ opacity: 0.85 }, { opacity: 1 }], {
-          duration: PAGE_TURN_MS,
-          easing: PAGE_TURN_EASING,
+          duration: 180,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         });
         active.current = { cancel: () => animation.cancel() };
         return;
       }
 
       const root = document.documentElement;
-      root.dataset.binderMotion = direction ?? 'tab';
+      root.dataset.binderMotion = 'tab';
       element.style.viewTransitionName = 'binder-content';
       let cancelled = false;
       const clear = () => {

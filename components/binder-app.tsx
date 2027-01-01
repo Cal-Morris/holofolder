@@ -4461,7 +4461,6 @@ function BinderAppSurface(props: BinderAppProps) {
       ownedTotalLabel,
       ownedTrackedCards,
       pagePhotoInputRef,
-      prefersReducedMotion,
       priceFormat,
       pricesByCardId,
       pricingPreferences,
