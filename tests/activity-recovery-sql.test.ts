@@ -1,19 +1,25 @@
+import { disposablePostgres } from './disposable-postgres';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-// Explicit isolated local database only. All synthetic fixture mutations roll back.
+// The concurrency case commits synthetic data, so the CI database is a disposable clone.
+const fixture = disposablePostgres();
+const config = fixture
+  ? { ...fixture, database: 'holofolder_fresh_activity' }
+  : {
+      host: '/Users/cal/.local/share/holofolder/issue447-local/s',
+      port: 55647,
+      user: 'activity_test',
+      database: 'postgres',
+    };
+
 test(
   'Activity recovery restores exact legacy rows, refuses stale/ABA, replays once and retains linked history',
   { skip: process.env.ACTIVITY_RECOVERY_SQL !== '1', timeout: 60000 },
   async () => {
     const { Client } = await import('pg');
-    const db = new Client({
-      host: '/Users/cal/.local/share/holofolder/issue447-local/s',
-      port: 55647,
-      user: 'activity_test',
-      database: 'postgres',
-    });
+    const db = new Client(config);
     await db.connect();
     const migration = readFileSync(new URL('../scripts/087_activity_recovery.sql', import.meta.url), 'utf8');
     try {
@@ -170,12 +176,6 @@ test(
   { skip: process.env.ACTIVITY_RECOVERY_SQL !== '1', timeout: 30000 },
   async () => {
     const { Client } = await import('pg');
-    const config = {
-      host: '/Users/cal/.local/share/holofolder/issue447-local/s',
-      port: 55647,
-      user: 'activity_test',
-      database: 'postgres',
-    };
     const setup = new Client(config),
       writer = new Client(config),
       recovery = new Client(config);

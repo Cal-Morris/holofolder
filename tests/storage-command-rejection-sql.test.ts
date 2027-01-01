@@ -1,9 +1,18 @@
+import { disposablePostgres } from './disposable-postgres';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Client } from 'pg';
 const socket = process.env.STORAGE_REJECTION_TEST_SOCKET;
 const connection = (database = 'postgres') => {
+  const fixture = disposablePostgres();
+  if (fixture) {
+    assert.equal(socket, fixture.host);
+    return new Client({
+      ...fixture,
+      database: database === 'postgres' ? 'holofolder_fresh_commands' : database,
+    });
+  }
   assert.equal(socket, '/Users/cal/.local/share/holofolder/issue363-rejection-089-local/s');
   return new Client({ host: socket, port: 55489, user: 'rejection_test', database });
 };

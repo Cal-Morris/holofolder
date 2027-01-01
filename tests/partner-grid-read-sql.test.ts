@@ -1,3 +1,4 @@
+import { disposablePostgres } from './disposable-postgres';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -6,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
 
 const socket = process.env.PARTNER_GRID_TEST_SOCKET;
-const config = {
+const config = disposablePostgres() ?? {
   host: '/Users/cal/.local/share/holofolder/issue386-partner-grid-local/socket',
   port: 55587,
   user: 'partner_grid_test',
