@@ -73,11 +73,10 @@ export async function sendOffer(
   await requireAdmin();
   const apiKey = process.env.FEEDBACK_RESEND_API_KEY;
   const offer = composeOffer(form);
-  if (!apiKey || process.env.VERCEL_ENV !== 'production' || !offer)
-    throw new Error('Check email settings and offer details.');
+  if (!apiKey || process.env.VERCEL_ENV !== 'production' || !offer) return 'Check email settings and offer details.';
   const db = createAdminClient();
   const { data: claim, error } = await db
-    .rpc('reserve_collector_offer', {
+    .rpc('reserve_manual_offer', {
       target: id,
       recipient: email,
       previous,
@@ -86,7 +85,7 @@ export async function sendOffer(
       cap: allowance,
     })
     .maybeSingle<{ send_id: string; token: string }>();
-  if (error || !claim) throw new Error('Offer unavailable or already submitted. Refresh the Growth Centre.');
+  if (error || !claim) return 'Offer unavailable or already submitted. Refresh the Growth Centre.';
   try {
     const message = await sendResendEmail({
       apiKey,
@@ -97,7 +96,7 @@ export async function sendOffer(
       idempotencyKey: 'collector-offer/' + claim.send_id,
     });
     const saved = await db.from('collector_offers').update({ message_id: message }).eq('id', claim.send_id);
-    if (saved.error) throw new Error('Check delivery in Resend.');
+    return saved.error ? 'Check delivery in Resend.' : '';
   } finally {
     revalidatePath('/admin');
   }

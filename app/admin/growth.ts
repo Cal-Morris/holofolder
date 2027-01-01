@@ -1,6 +1,7 @@
 import type { Collector } from './offer';
 export type BinderSummary = { id: string; name: string; kind: string; slots: number; placed: number; wanted: number };
 export type Account = Omit<Collector, 'last_edit'> & {
+  manual_status?: 'Opted in' | 'No personalised opt-in' | 'Unavailable' | 'Unsubscribed';
   joined: string;
   last_edit: string | null;
   library: BinderSummary[];

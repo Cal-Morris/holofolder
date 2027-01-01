@@ -5,7 +5,8 @@ import { ukDate, type Account } from './growth';
 import { Button } from '@/components/ui/button';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchAllRows } from '@/lib/supabase/fetch-all-rows';
-import { footer, offerFor } from './offer';
+import Composer from './composer';
+import { offerFor } from './offer';
 import { sendOffer } from './send';
 
 const labels: Record<string, string> = {
@@ -19,7 +20,7 @@ const labels: Record<string, string> = {
   'collection.create': 'Collection creations',
 };
 function Person({ row: r }: { row: Account }) {
-  const offer = offerFor(r);
+  const offer = r.eligible ? offerFor(r) : { subject: '', text: '' };
   const enabled = process.env.VERCEL_ENV === 'production' && !!process.env.FEEDBACK_RESEND_API_KEY;
   return (
     <div className="bg-muted/40 grid gap-5 p-4 sm:p-5">
@@ -38,8 +39,22 @@ function Person({ row: r }: { row: Account }) {
           </Button>
         )}
       </div>
+      {r.manual_status === 'Opted in' || r.manual_status === 'No personalised opt-in' ? (
+        <Composer
+          email={r.email}
+          status={r.manual_status}
+          enabled={enabled}
+          contacted={r.contacted}
+          accepted={r.accepted}
+          subject={offer.subject}
+          body={offer.text}
+          send={sendOffer.bind(null, r.user_id, r.email, r.binders, r.allowance, r.plan, r.contacted)}
+        />
+      ) : (
+        <p className="text-muted-foreground">{r.manual_status ?? 'Unavailable'} · Offers disabled</p>
+      )}
       <Library books={r.library} owner={r.user_id} />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="max-w-xl">
         <div>
           <h3 className="mb-2 font-semibold">Edits in the last 30 days</h3>
           {!r.edits && <p className="text-muted-foreground">No edits during this period.</p>}
@@ -54,50 +69,6 @@ function Person({ row: r }: { row: Account }) {
               ))}
           </dl>
         </div>
-        <div>
-          <h3 className="mb-2 font-semibold">Personalised offer</h3>
-          {r.contacted && (
-            <p>
-              Last offer · {ukDate(r.contacted)} UK · {r.accepted ? 'Accepted by Resend' : 'Unconfirmed, check Resend'}
-            </p>
-          )}
-          {r.eligible ? (
-            <form
-              className="space-y-3"
-              action={sendOffer.bind(null, r.user_id, r.email, r.binders, r.allowance, r.plan, r.contacted)}
-              key={r.contacted ?? 'first'}
-            >
-              <label className="block">
-                Subject
-                <input
-                  name="subject"
-                  required
-                  maxLength={150}
-                  defaultValue={offer.subject}
-                  className="border-input bg-background mt-1 w-full rounded-xl border p-3 text-base"
-                />
-              </label>
-              <p>Hi,</p>
-              <label className="block">
-                Offer
-                <textarea
-                  name="body"
-                  required
-                  maxLength={3000}
-                  rows={7}
-                  defaultValue={offer.text}
-                  placeholder="Write your offer and its terms"
-                  className="border-input bg-background mt-1 w-full rounded-xl border p-3 text-base"
-                />
-              </label>
-              <p className="text-muted-foreground wrap-anywhere whitespace-pre-line">{footer}[personal link]</p>
-              <Button disabled={!enabled}>{r.contacted ? 'Send another offer' : 'Send offer'}</Button>
-              {!enabled && <p>Sending requires production email credentials.</p>}
-            </form>
-          ) : (
-            <p className="text-muted-foreground">Unavailable for personalised offers</p>
-          )}
-        </div>
       </div>
     </div>
   );
@@ -106,7 +77,7 @@ function Person({ row: r }: { row: Account }) {
 export default async function Collectors() {
   const db = createAdminClient();
   const { data, error } = await fetchAllRows<Account>((from, to) =>
-    db.rpc('admin_growth').order('user_id').range(from, to),
+    db.rpc('admin_offer_directory').order('user_id').range(from, to),
   );
   if (error) return <p role="alert">Collector activity unavailable.</p>;
   return (
