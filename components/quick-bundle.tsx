@@ -363,6 +363,7 @@ function BundleBought({
     const prices = splitBundlePrice(
       total,
       entries.map((entry) => entry.marketPrice),
+      currency,
     );
     return {
       entries: entries.map((entry, index) => ({
