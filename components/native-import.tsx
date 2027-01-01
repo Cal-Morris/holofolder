@@ -18,7 +18,7 @@ import {
   type ImportSource,
 } from '@/lib/collection-import';
 import type { ImportResolution } from '@/lib/collection-import-resolve';
-import { importCatalog, planImport, type ImportCopy } from '@/lib/collection/import-plan';
+import { importCatalog, planImport, resolveImportRows, type ImportCopy } from '@/lib/collection/import-plan';
 import type { NativeConsumerBinding } from '@/lib/collection/native-card-consumers';
 
 type Acquire = NonNullable<NativeConsumerBinding['acquire']>;
@@ -126,26 +126,7 @@ export default function NativeImport({
         active,
       );
       if (!active()) return;
-      const copies: ImportCopy[] = [];
-      const skipped: Review['skipped'] = [];
-      for (const row of rows) {
-        const result = row.lookup ? resolved.get(JSON.stringify(row.lookup)) : undefined;
-        if (row.problem || !row.lookup || !result || 'problem' in result) {
-          skipped.push({
-            row,
-            reason: row.problem ?? (result && 'problem' in result ? result.problem : 'Not looked up.'),
-          });
-          continue;
-        }
-        for (let n = 0; n < row.quantity; n++)
-          copies.push({
-            card: result.card,
-            language: row.lookup.language,
-            finish: result.finish,
-            grading: row.grading,
-          });
-      }
-      if (copies.length > 5000) throw new Error('That’s more than 5,000 cards. Split the file and import it in parts.');
+      const { copies, skipped } = resolveImportRows(rows, resolved);
       const { plan: planned } = plan(copies);
       setReview({
         source,

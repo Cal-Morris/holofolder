@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planImport, importCatalog, type ImportCopy } from '@/lib/collection/import-plan';
+import { planImport, importCatalog, resolveImportRows, type ImportCopy } from '@/lib/collection/import-plan';
 import { projectSlotIntent } from '@/lib/collection/slot-optimistic';
 import { normalizeInventorySnapshot, type InventorySnapshot } from '@/lib/domain/inventory';
 import type { SearchCardResult } from '@/lib/pokemon-card-browse';
@@ -135,4 +135,29 @@ test('large imports become several intents, each planned on the one before', () 
     state = projectSlotIntent(state, intent, importCatalog(copies));
   }
   assert.equal(state.binders[0].slots.length, 122);
+});
+
+test('checks the 5,000-copy limit before expanding an oversized row and excludes unmatched rows', () => {
+  const lookup = { language: 'en', finish: 'normal', list: 'owned', cardId: 'synthetic' } as const;
+  const row = { row: 2, label: 'Synthetic', quantity: 5000, lookup, grading: null, problem: null, dropped: [] };
+  let reads = 0;
+  const resolved = new Map([
+    [
+      JSON.stringify(lookup),
+      {
+        get card() {
+          reads++;
+          return card('synthetic', []);
+        },
+        finish: 'normal' as const,
+      },
+    ],
+  ]);
+  const result = resolveImportRows([{ ...row, quantity: 9999, problem: 'Unsupported' }, row], resolved);
+  assert.equal(result.copies.length, 5000);
+  assert.equal(result.skipped.length, 1);
+  assert.throws(() => resolveImportRows([row, { ...row, quantity: 1 }], resolved), /5,000/);
+  reads = 0;
+  assert.throws(() => resolveImportRows([{ ...row, quantity: 5001 }], resolved), /5,000/);
+  assert.equal(reads, 0);
 });
