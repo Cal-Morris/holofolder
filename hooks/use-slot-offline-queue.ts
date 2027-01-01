@@ -146,6 +146,7 @@ export function useSlotOfflineQueue(scope: SlotOfflineScope, sessionId: string, 
       planningBase?: InventorySnapshot,
       isCurrent: () => boolean = () => true,
       picked?: readonly InventoryCatalogEvidence[],
+      showChange?: StagedSlotCommandIntent['showChange'],
     ) {
       if (!active() || !session.queue) throw new Error('inactive-or-unavailable-session');
       const token = session.token();
@@ -156,6 +157,7 @@ export function useSlotOfflineQueue(scope: SlotOfflineScope, sessionId: string, 
         () => (active(token) && isCurrent() ? session.scope : null),
         session.authSessionId,
         picked,
+        showChange,
       );
       return accepted(intent.request.operationId, token);
     },

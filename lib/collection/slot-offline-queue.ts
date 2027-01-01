@@ -1,3 +1,4 @@
+import { changeShowRecord, showRecordKey, type ShowPurchaseChange } from '../show-purchase-sync';
 import type { StagedSlotCommandIntent } from '@/lib/binder-slot-editing';
 import type { InventoryCatalogEvidence } from '@/lib/domain/inventory-browse';
 import { parseNavigationEvidence } from '@/lib/collection/inventory-read-transport';
@@ -884,9 +885,10 @@ export function createSlotOfflineQueue(store: AtomicOfflineStore, inputScope: Sl
       activeScope: () => SlotOfflineScope | null = () => scope,
       creationAuthSessionId?: string,
       picked: readonly InventoryCatalogEvidence[] = [],
+      showChange?: ShowPurchaseChange,
     ) {
       const intent = parseSlotIntent(raw);
-      await update((record) => {
+      const enqueue = (record: SlotOfflineRecord) => {
         if (!sameValue(activeScope(), scope)) fail('inactive-queue-scope');
         const existing =
           record.pending.find((p) => p.intent.request.operationId === intent.request.operationId)?.intent ??
@@ -970,6 +972,23 @@ export function createSlotOfflineQueue(store: AtomicOfflineStore, inputScope: Sl
           conflict: null,
         });
         record.optimistic = next;
+      };
+      if (!showChange) return update(enqueue);
+      if (!scope.accountId || !scope.ownerUserId) fail('missing-show-scope');
+      const showKey = showRecordKey(scope.accountId, scope.ownerUserId);
+      // The purchase and its inventory change either both survive a crash or neither is accepted.
+      await store.updateMany([key, showKey], (values) => {
+        const record = parseRecord(values[key], scope);
+        const count = record.pending.length;
+        enqueue(record);
+        if (record.pending.length === count) return { writes: [], result: undefined };
+        return {
+          writes: [
+            [key, parseRecord(record, scope)],
+            [showKey, changeShowRecord(values[showKey], showChange, Date.now())],
+          ],
+          result: undefined,
+        };
       });
     },
     /** Explicit retry keeps the original operation ID even after an unknown outcome. */

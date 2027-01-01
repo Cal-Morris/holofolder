@@ -125,7 +125,7 @@ import { useFreezeBlurOnScroll } from '@/hooks/use-freeze-blur-on-scroll';
 import { QUICK_LONG_PRESS_MS, type QuickDestinationId } from '@/lib/quick-mode';
 import { useShowMode } from '@/hooks/use-show-mode';
 import { useSlotLabels } from '@/hooks/use-slot-labels';
-import { useShowSession } from '@/hooks/use-show-session';
+import { ShowSessionContext, useScopedShowSession } from '@/hooks/use-show-session';
 import { useBinderHistory } from '@/hooks/use-binder-history';
 import { useShowPurchaseSync } from '@/hooks/use-show-purchase-sync';
 import { useShowBought } from '@/hooks/use-show-bought';
@@ -620,9 +620,10 @@ function BinderAppSurface(props: BinderAppProps) {
   const [quickLookup, setQuickLookup] = useState<{ query: string } | null>(null);
   const { isShowModeOn, setShowMode } = useShowMode();
   const [slotLabelsOn] = useSlotLabels();
-  const showSession = useShowSession();
+  const showBinding = accountSettingsReadOnly ? undefined : browserSurface?.nativeConsumer;
+  const { value: showSession, store: showStore } = useScopedShowSession(showBinding?.scope);
   // Bought adds the card to the collection (where it was wanted, else unassigned) and logs it to the show tally.
-  const showPurchaseTally = useShowBought(browserSurface?.nativeConsumer?.acquire, showSession);
+  const showPurchaseTally = useShowBought(showBinding?.acquire);
   const quickPressTimerRef = useRef<number | null>(null);
   const quickPressFiredRef = useRef(false);
   const [isPriceMode, setIsPriceMode] = useState(pricingEnabled && initialPriceMode);
@@ -860,8 +861,8 @@ function BinderAppSurface(props: BinderAppProps) {
 
   // Show purchases go to the collection owner's account (queued while offline), so a partner sees them too.
   useShowPurchaseSync({
-    // Native binders are read-only to the legacy path; only a shared view keeps someone else's tally out.
-    ownerUserId: user && !accountSettingsReadOnly ? (resolvedCollectionOwnerUserId ?? null) : null,
+    // Cached startup can display its own saved tally. Only the checked native host supplies acquire.
+    store: showBinding?.acquire ? showStore : null,
     isOnline,
     isShowModeOn,
   });
@@ -5151,5 +5152,5 @@ function BinderAppSurface(props: BinderAppProps) {
       </CollectionActivityProvider>
     </BillingContext.Provider>
   );
-  return legacySurface;
+  return <ShowSessionContext.Provider value={showSession}>{legacySurface}</ShowSessionContext.Provider>;
 }

@@ -43,12 +43,7 @@ test.describe('Show spending budget', () => {
     const check = dialog.getByTestId('quick-card-check');
     await expect(check.getByRole('region', { name: 'Show budget' })).toContainText('£2.00 over budget');
     purchases = [];
-    await page.evaluate(() => {
-      const current = JSON.parse(localStorage.getItem('binderdex:show-session:v1')!);
-      current.purchases = [];
-      localStorage.setItem('binderdex:show-session:v1', JSON.stringify(current));
-      window.dispatchEvent(new Event('binderdex:show-session'));
-    });
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(check.getByRole('region', { name: 'Show budget' })).toContainText('£10.00 left');
     await harness.expectNoHorizontalOverflow();
     await page.keyboard.press('Escape');
