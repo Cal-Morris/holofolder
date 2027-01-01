@@ -1312,6 +1312,7 @@ function ScopedBrowserSession({
                 <NativeImport
                   key={`${scope.sessionId}:${surface.state.collectionId}`}
                   acquire={() => acquireAdmission.current()}
+                  readQueue={() => latest.current.queue.queue?.read()}
                   collectionId={surface.state.collectionId}
                   binderName={
                     snapshot?.collections.find((c) => c.id === surface.state.collectionId)?.name ?? 'this binder'

@@ -27,11 +27,20 @@ import {
   type ImportCopy,
   type PendingImport,
 } from '@/lib/collection/import-plan';
+import {
+  importFingerprint,
+  newImportBatch,
+  previousImport,
+  type ImportFingerprint,
+} from '@/lib/collection/import-progress';
+import type { SlotOfflineRecord } from '@/lib/collection/slot-offline-queue';
 import type { NativeConsumerBinding } from '@/lib/collection/native-card-consumers';
 
 type Acquire = NonNullable<NativeConsumerBinding['acquire']>;
 interface Review {
   retry?: PendingImport;
+  fingerprint: ImportFingerprint;
+  previous: ReturnType<typeof previousImport>;
   source: ImportSource;
   assumedEnglish: boolean;
   copies: ImportCopy[];
@@ -74,11 +83,13 @@ function reportCsv(skipped: Review['skipped']) {
 
 export default function NativeImport({
   acquire,
+  readQueue,
   collectionId,
   binderName,
   onClose,
 }: {
   acquire: Acquire;
+  readQueue: () => Promise<SlotOfflineRecord> | undefined;
   collectionId: string;
   binderName: string;
   onClose: () => void;
@@ -102,18 +113,27 @@ export default function NativeImport({
   const [review, setReview] = useState<Review | null>(null);
 
   const retry = review?.retry;
+  const previous = review?.previous;
+  const remaining = review ? review.copies.length - (retry?.accepted ?? previous?.accepted ?? 0) : 0;
+  async function checkHistory(fingerprint: ImportFingerprint) {
+    const record = await readQueue();
+    const { scope } = acquireCurrent().read;
+    if (!record || record.scope.accountId !== scope.accountUserId || record.scope.ownerUserId !== scope.ownerUserId)
+      throw new Error('Couldn’t check previous imports. Reopen Import and try again.');
+    return previousImport(record, collectionId, fingerprint);
+  }
   const acquireCurrent = () => {
     const admission = latest.current();
     if (!admission || admission.read.evidence.kind === 'unavailable')
       throw new Error('Your binder isn’t ready yet. Close this and try again in a moment.');
     return { ...admission, snapshot: admission.read.evidence.snapshot };
   };
-  const plan = (copies: ImportCopy[], admission: ReturnType<typeof acquireCurrent>) =>
+  const plan = (copies: ImportCopy[], admission: ReturnType<typeof acquireCurrent>, batchId?: string) =>
     planImport({
       snapshot: admission.snapshot,
       collectionId,
       copies,
-      context: admission.context,
+      context: batchId ? () => ({ ...admission.context(), batchId }) : admission.context,
     });
 
   async function readFile(file: File) {
@@ -124,7 +144,8 @@ export default function NativeImport({
     setReview(null);
     try {
       if (file.size > IMPORT_MAX_BYTES) throw new Error('That file is over 10 MB.');
-      const document = parseImportFile(await file.text());
+      const text = await file.text();
+      const document = parseImportFile(text);
       const { source, rows } = readImportRows(document);
       const lookups = [
         ...new Map(rows.flatMap((r) => (r.lookup ? [[JSON.stringify(r.lookup), r.lookup] as const] : []))).values(),
@@ -139,8 +160,13 @@ export default function NativeImport({
       );
       if (!active()) return;
       const { copies, skipped } = resolveImportRows(rows, resolved);
-      const planned = plan(copies, acquireCurrent());
+      const fingerprint = await importFingerprint(text, copies);
+      const previous = await checkHistory(fingerprint);
+      if (!active()) return;
+      const planned = plan(previous ? copies.slice(previous.accepted) : copies, acquireCurrent());
       setReview({
+        fingerprint,
+        previous,
         source,
         assumedEnglish: source === 'generic' && document.mapping.language === undefined,
         copies,
@@ -158,19 +184,30 @@ export default function NativeImport({
     }
   }
 
-  async function addCards() {
+  async function addCards(startOver = false) {
     if (!review || saving.current) return;
     saving.current = true;
     setBusy(true);
     setMessage('');
     try {
+      if (!retry) {
+        const saved = await checkHistory(review.fingerprint);
+        if (saved?.batchId !== previous?.batchId || saved?.accepted !== previous?.accepted)
+          throw new Error('This import changed on another screen. Select the file again to check your progress.');
+        if (!alive.current) return;
+      }
       const admission = acquireCurrent();
+      const resume = !startOver && previous?.matches ? previous : null;
       // Replan once after review, then retain the exact unconfirmed batches on retry.
       const pending = retry ?? {
         scope: admission.read.scope,
         collectionId,
-        intents: plan(review.copies, admission).intents,
-        accepted: 0,
+        intents: plan(
+          review.copies.slice(resume?.accepted ?? 0),
+          admission,
+          resume?.batchId ?? newImportBatch(review.fingerprint),
+        ).intents,
+        accepted: resume?.accepted ?? 0,
       };
       const failure = await enqueueImport(
         pending,
@@ -182,7 +219,7 @@ export default function NativeImport({
         setReview({ ...review, retry: failure.remaining });
         setMessage(slotDraftFailureMessage(failure.error));
       } else if (alive.current) {
-        toast(`Added ${plural(review.copies.length, 'card')} to ${binderName}`);
+        toast(`Added ${plural(review.copies.length - pending.accepted, 'card')} to ${binderName}`);
         onClose();
       }
     } catch (error) {
@@ -249,42 +286,7 @@ export default function NativeImport({
         )}
         {review && (
           <section aria-label="Import preview" className="space-y-3 break-words">
-            {retry ? (
-              <p role="status" className="font-medium">
-                This device confirmed {retry.accepted} of {plural(review.copies.length, 'card')}. Retry only the
-                remaining {plural(review.copies.length - retry.accepted, 'card')}. Selecting the file again starts a new
-                import and can add duplicates.
-              </p>
-            ) : (
-              <p className="font-medium">
-                {review.source === 'generic' ? 'From a spreadsheet' : `From ${IMPORT_SOURCE_NAMES[review.source]}`}:{' '}
-                {plural(review.copies.length, 'card')} ready to add to {binderName}.
-              </p>
-            )}
-            {!retry && review.copies.length > 0 && (
-              <ul className="list-disc space-y-1 pl-5">
-                {review.plan.filled > 0 && (
-                  <li>
-                    {review.plan.filled === 1
-                      ? '1 card goes into the pocket made for it'
-                      : `${plural(review.plan.filled, 'card')} go into the pockets made for them`}
-                  </li>
-                )}
-                {review.plan.appended > 0 && (
-                  <li>
-                    {review.plan.appended === 1
-                      ? '1 card gets a new pocket at the end of the binder'
-                      : `${plural(review.plan.appended, 'card')} get new pockets at the end of the binder`}
-                  </li>
-                )}
-                {review.plan.unplaced > 0 && (
-                  <li>
-                    {plural(review.plan.unplaced, 'card')} {review.plan.unplaced === 1 ? 'is' : 'are'} kept in your
-                    collection without a pocket (second copies and graded cards)
-                  </li>
-                )}
-              </ul>
-            )}
+            <ImportSummary review={review} binderName={binderName} remaining={remaining} />
             {review.assumedEnglish && <p>The file has no language column, so every card is read as English.</p>}
             {review.dropped.length > 0 && (
               <p className="text-muted-foreground">
@@ -318,16 +320,74 @@ export default function NativeImport({
         {message && <p role="alert">{message}</p>}
       </div>
       {review && review.copies.length > 0 && (
-        <OverlayFooter className="p-4">
-          <Button className="min-h-11 w-full" disabled={busy} onClick={() => void addCards()}>
-            {busy
-              ? 'Adding cards…'
-              : retry
-                ? `Retry ${plural(review.copies.length - retry.accepted, 'card')}`
-                : `Add ${plural(review.copies.length, 'card')}`}
-          </Button>
+        <OverlayFooter className="flex-col gap-2 p-4">
+          {previous && !retry && (
+            <Button variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => void addCards(true)}>
+              Add all {plural(review.copies.length, 'card')} again
+            </Button>
+          )}
+          {(retry || !previous || (previous.matches && remaining > 0)) && (
+            <Button className="min-h-11 w-full" disabled={busy} onClick={() => void addCards()}>
+              {busy
+                ? 'Adding cards…'
+                : `${retry ? 'Retry' : previous ? 'Continue with' : 'Add'} ${plural(remaining, 'card')}`}
+            </Button>
+          )}
         </OverlayFooter>
       )}
     </OverlayDialog>
+  );
+}
+
+function ImportSummary({ review, binderName, remaining }: { review: Review; binderName: string; remaining: number }) {
+  const { retry, previous } = review;
+  return (
+    <>
+      {retry ? (
+        <p role="status" className="font-medium">
+          This device confirmed {retry.accepted} of {plural(review.copies.length, 'card')}. Retry only the remaining{' '}
+          {plural(remaining, 'card')}. You can also select this file again on this device.
+        </p>
+      ) : previous ? (
+        <p role="status" className="font-medium">
+          You already added {plural(previous.accepted, 'card')} from this file on this device.{' '}
+          {!previous.matches
+            ? 'The matching cards have changed. Check your collection before adding this file again.'
+            : remaining > 0
+              ? `Continue with the remaining ${plural(remaining, 'card')}.`
+              : 'All matching cards were added.'}{' '}
+          Adding all cards again creates duplicates.
+        </p>
+      ) : (
+        <p className="font-medium">
+          {review.source === 'generic' ? 'From a spreadsheet' : `From ${IMPORT_SOURCE_NAMES[review.source]}`}:{' '}
+          {plural(review.copies.length, 'card')} ready to add to {binderName}.
+        </p>
+      )}
+      {!retry && (!previous || previous.matches) && remaining > 0 && (
+        <ul className="list-disc space-y-1 pl-5">
+          {review.plan.filled > 0 && (
+            <li>
+              {review.plan.filled === 1
+                ? '1 card goes into the pocket made for it'
+                : `${plural(review.plan.filled, 'card')} go into the pockets made for them`}
+            </li>
+          )}
+          {review.plan.appended > 0 && (
+            <li>
+              {review.plan.appended === 1
+                ? '1 card gets a new pocket at the end of the binder'
+                : `${plural(review.plan.appended, 'card')} get new pockets at the end of the binder`}
+            </li>
+          )}
+          {review.plan.unplaced > 0 && (
+            <li>
+              {plural(review.plan.unplaced, 'card')} {review.plan.unplaced === 1 ? 'is' : 'are'} kept in your collection
+              without a pocket (second copies and graded cards)
+            </li>
+          )}
+        </ul>
+      )}
+    </>
   );
 }
