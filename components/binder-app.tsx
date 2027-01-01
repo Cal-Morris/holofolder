@@ -4592,7 +4592,7 @@ function BinderAppSurface(props: BinderAppProps) {
         }}
       >
         <main
-          className={`${dashboardStyles.shell} bg-background relative flex h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] touch-pan-y flex-col overflow-hidden overscroll-none select-none`}
+          className={`${dashboardStyles.shell} bg-background relative flex h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] touch-pan-y touch-pinch-zoom flex-col overflow-hidden overscroll-none select-none`}
         >
           <div
             aria-hidden="true"

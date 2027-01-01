@@ -515,7 +515,7 @@ export function renderMainContentView(ctx: MainContentContext) {
                   ? Math.min(settings.binderRows, 4) * (36 / TRADING_CARD_ASPECT_RATIO + 6) + 32
                   : undefined,
               }}
-              className={`relative flex min-h-0 flex-1 ${settings.binderRows > 4 || settings.binderCols > 4 ? 'touch-auto' : 'touch-pan-y'} items-center justify-center overflow-hidden overscroll-x-contain`}
+              className={`relative flex min-h-0 flex-1 ${settings.binderRows > 4 || settings.binderCols > 4 ? 'touch-auto' : 'touch-pan-y touch-pinch-zoom'} items-center justify-center overflow-hidden overscroll-x-contain`}
             >
               {pendingBinderPage !== null && (
                 <PageLoadingNotice page={pendingBinderPage} cancel={cancelPageNavigation} />

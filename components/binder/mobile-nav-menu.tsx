@@ -78,7 +78,7 @@ export function renderMobileNavMenuView(ctx: MobileNavMenuContext) {
         style={{
           maxHeight: isDesktopViewport ? 'calc(100dvh - 7rem)' : 'calc(100dvh - var(--top-inset) - 0.25rem)',
           WebkitOverflowScrolling: 'touch',
-          touchAction: 'pan-y',
+          touchAction: 'pan-y pinch-zoom',
         }}
       >
         <div data-sheet-grabber className="-mx-4 -mt-3 shrink-0 px-4 pt-3">

@@ -148,3 +148,19 @@ test.describe('tablet header page field does not trigger iOS focus zoom', () => 
     await expectNoFocusZoom(field, 'Header page number');
   });
 });
+
+test('binder pockets allow intentional pinch zoom through every ancestor', { tag: '@matrix' }, async ({ harness }) => {
+  const viewport = harness.page.locator('meta[name="viewport"]');
+  await expect(viewport).toHaveAttribute('content', /width=device-width/);
+  await expect(viewport).not.toHaveAttribute('content', /maximum-scale|user-scalable\s*=\s*(no|0)/i);
+  const blocked = await harness.slot(1).evaluate((pocket) => {
+    const restrictions = [];
+    for (let node: Element | null = pocket; node; node = node.parentElement) {
+      const action = getComputedStyle(node).touchAction;
+      if (!['auto', 'manipulation'].includes(action) && !action.includes('pinch-zoom'))
+        restrictions.push([node.tagName, action]);
+    }
+    return restrictions;
+  });
+  expect(blocked).toEqual([]);
+});
