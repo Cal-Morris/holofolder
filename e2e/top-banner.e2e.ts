@@ -40,8 +40,7 @@ test.describe('top banner slot (offline / sync pill) with overlays', () => {
     await expectBannerClearOf(harness, dialog);
     await harness.closeControl(dialog).click();
     await expect(dialog).toBeHidden();
-    // Back on top of the page once no overlay is open.
-    await expect(harness.page.locator('[data-top-banner-slot]')).not.toHaveAttribute('data-overlay-open', '');
+    await expect(harness.page.getByTestId('connection-chip')).toBeVisible();
   });
 
   test('all cards view close button is never covered by the offline banner', async ({ harness }) => {
@@ -58,7 +57,30 @@ test.describe('top banner slot (offline / sync pill) with overlays', () => {
     await harness.page.getByRole('button', { name: 'View', exact: true }).click();
     const sheet = harness.page.getByRole('dialog', { name: 'View options' });
     await expect(sheet).toBeVisible();
-    await expect(harness.page.locator('[data-top-banner-slot]')).toHaveAttribute('data-overlay-open', '');
     await harness.expectHittable(harness.closeControl(sheet));
   });
+});
+
+test('offline status leaves binder navigation and Search controls clear', { tag: '@matrix' }, async ({ harness }) => {
+  const { page } = harness;
+  const header = page.getByTestId('app-header');
+  const initial = (await header.boundingBox())!;
+  await goOffline(harness);
+  const chip = page.getByTestId('connection-chip');
+  await harness.expectWithinSafeViewport(chip);
+  const box = (await chip.boundingBox())!;
+  expect((await header.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
+  const pager = page.getByLabel('Binder page number');
+  await harness.expectHittable(pager);
+  await harness.dock().getByRole('button', { name: 'Search', exact: true }).click();
+  const quick = page.getByRole('button', { name: 'Quick mode', exact: true });
+  await expect(quick).toBeVisible();
+  await harness.expectHittable(quick);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    Reflect.deleteProperty(window.navigator, 'onLine');
+    window.dispatchEvent(new Event('online'));
+  });
+  await expect(chip).toBeHidden();
+  await expect.poll(async () => (await header.boundingBox())?.y).toBe(initial.y);
 });

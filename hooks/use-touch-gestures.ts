@@ -147,7 +147,8 @@ export function useTouchGestures<T extends HTMLElement>(options: TouchGestureOpt
     (e: TouchEvent) => {
       clearLongPressTimer();
 
-      if (!touchStartRef.current || isLongPressRef.current) {
+      // A drag while magnified pans the viewport. Leave the binder on the same page.
+      if (!touchStartRef.current || isLongPressRef.current || (window.visualViewport?.scale ?? 1) > 1) {
         touchStartRef.current = null;
         // Reset swiping state after a short delay to allow click prevention
         setTimeout(() => setIsSwiping(false), 50);

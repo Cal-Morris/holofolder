@@ -37,7 +37,7 @@ export default function CardImage({ src: source, alt, sizes, fill, unoptimized, 
         loader={cardImageLoader}
         unoptimized={!resize}
         crossOrigin={src.startsWith(PUBLIC_CARD_IMAGE_BASE) ? 'anonymous' : undefined}
-        placeholder="blur"
+        placeholder={props.decoding === 'sync' ? 'empty' : 'blur'}
         blurDataURL={PLACEHOLDER}
         onError={(event) => {
           // Older offline caches may only contain the original, not this width variant.

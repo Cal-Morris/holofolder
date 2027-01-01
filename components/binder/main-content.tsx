@@ -13,7 +13,7 @@ import {
   WantedDashboard,
 } from '@/components/binder/lazy-views';
 import { getCardPriceKey } from '@/hooks/use-card-prices';
-import { PAGE_TURN_MS } from '@/lib/binder-page-turn';
+import { useEffect, useState } from 'react';
 import { TRADING_CARD_ASPECT_RATIO } from '@/lib/page-scan';
 import { toCardImageSrc } from '@/lib/card-image-url';
 import { formatCardFinishLabel } from '@/lib/card-labels';
@@ -132,7 +132,6 @@ export interface MainContentContext {
   ownedTotalLabel: string;
   ownedTrackedCards: CollectedPokemon[];
   pagePhotoInputRef: RefObject<HTMLInputElement | null>;
-  prefersReducedMotion: boolean;
   priceFormat: {
     label: (price: CardPriceSnapshot | undefined) => string | null;
     amount: (amount: number | null | undefined, price?: CardPriceSnapshot | undefined) => string | null;
@@ -218,7 +217,6 @@ export function renderMainContentView(ctx: MainContentContext) {
     ownedTotalLabel,
     ownedTrackedCards,
     pagePhotoInputRef,
-    prefersReducedMotion,
     priceFormat,
     pricesByCardId,
     pricingPreferences,
@@ -517,31 +515,14 @@ export function renderMainContentView(ctx: MainContentContext) {
                   ? Math.min(settings.binderRows, 4) * (36 / TRADING_CARD_ASPECT_RATIO + 6) + 32
                   : undefined,
               }}
-              className={`relative flex min-h-0 flex-1 ${settings.binderRows > 4 || settings.binderCols > 4 ? 'touch-auto' : 'touch-pan-y'} items-center justify-center overflow-hidden overscroll-x-contain`}
+              className={`relative flex min-h-0 flex-1 ${settings.binderRows > 4 || settings.binderCols > 4 ? 'touch-auto' : 'touch-pan-y touch-pinch-zoom'} items-center justify-center overflow-hidden overscroll-x-contain`}
             >
               {pendingBinderPage !== null && (
-                <div
-                  role="status"
-                  aria-label="Page loading"
-                  className="pointer-events-none absolute top-2 left-1/2 z-20 -translate-x-1/2"
-                >
-                  <div className="holo-loading flex items-center gap-2 rounded-full px-3 py-1 text-sm whitespace-nowrap shadow-lg">
-                    <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                    <span>Opening page {pendingBinderPage}…</span>
-                    <button
-                      type="button"
-                      aria-label="Cancel page change"
-                      onClick={cancelPageNavigation}
-                      className="hover:bg-muted pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full"
-                    >
-                      <X className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
+                <PageLoadingNotice page={pendingBinderPage} cancel={cancelPageNavigation} />
               )}
               <div
                 ref={binderPageRef}
-                data-page-turn-ms={prefersReducedMotion ? 0 : PAGE_TURN_MS}
+                data-page-turn-ms="0"
                 className="relative max-h-full max-w-full"
                 style={{
                   width: binderFitSize ? `${binderFitSize.width}px` : '100%',
@@ -598,6 +579,35 @@ export function renderMainContentView(ctx: MainContentContext) {
             </div>
           </>
         )}
+      </div>
+    </div>
+  );
+}
+
+function PageLoadingNotice({ page, cancel }: { page: number; cancel: () => void }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 250);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return (
+    <div
+      role="status"
+      aria-label="Page loading"
+      className="pointer-events-none absolute top-2 left-1/2 z-20 -translate-x-1/2"
+    >
+      <div className="holo-loading flex items-center gap-2 rounded-full px-3 py-1 text-sm whitespace-nowrap shadow-lg">
+        <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        <span>Opening page {page}…</span>
+        <button
+          type="button"
+          aria-label="Cancel page change"
+          onClick={cancel}
+          className="hover:bg-muted pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
     </div>
   );

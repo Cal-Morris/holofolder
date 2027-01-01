@@ -1,5 +1,3 @@
-export const PAGE_TURN_MS = 180;
-export const PAGE_TURN_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 /** Wait this long before prefetching neighbours, keeping visible images first. */
 export const ADJACENT_PREFETCH_DELAY_MS = 120;
 

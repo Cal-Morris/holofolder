@@ -839,6 +839,8 @@ export function OrderedSlot({
       {image && (
         <CardImage
           key={`${slot.id}:${image}`}
+          loading="eager"
+          decoding="sync"
           src={image}
           alt={hasCardImage && slot.card ? displayCardAlt(slot.card) : ''}
           fill

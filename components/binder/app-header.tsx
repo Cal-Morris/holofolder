@@ -51,7 +51,7 @@ export interface AppHeaderContext {
   canGoToPreviousVisiblePage: boolean;
   collectionCount: number;
   collectionStats: { collected: number; total: number; percentage: number };
-  commitPageInput: (value?: string) => void;
+  commitPageInput: (value: string) => void;
   currentBinderPage: number;
   fullShareUrl: string | null;
   goToNextPage: () => void;
@@ -308,15 +308,13 @@ export function renderAppHeaderView(ctx: AppHeaderContext) {
                   // Native number steppers emit plain events; text edits emit InputEvents.
                   if (!(e.nativeEvent instanceof InputEvent)) commitPageInput(e.target.value);
                 }}
-                onBlur={() => commitPageInput()}
+                onBlur={(e) => commitPageInput(e.currentTarget.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    commitPageInput();
-                    e.currentTarget.blur();
-                  } else if (e.key === 'Escape') {
-                    setPageInputValue(String(currentBinderPage));
-                    e.currentTarget.blur();
-                  }
+                  if (e.nativeEvent.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+                  e.preventDefault();
+                  // Blur commits synchronously, before React renders a state update. Discard the draft first.
+                  if (e.key === 'Escape') e.currentTarget.value = String(currentBinderPage);
+                  e.currentTarget.blur();
                 }}
                 inputMode="numeric"
                 aria-label="Binder page number"
