@@ -206,3 +206,58 @@ test('offline, a set lookup saved before the slim v=2 response still answers fro
     null,
   );
 });
+
+test('worker install requires a usable shell before replacing the active worker', async () => {
+  for (const failure of ['network', 'redirect', 'error', 'empty', 'asset', 'write', 'none']) {
+    const { context, listeners } = worker();
+    const events: string[] = [];
+    context.self.skipWaiting = () => events.push('activate');
+    context.Request = class extends Request {
+      constructor(url: string, init: RequestInit) {
+        super(new URL(url, 'https://holofolder.com'), init);
+      }
+    };
+    const script = '/app/_next/static/chunks/boot.js';
+    context.fetch = async () => {
+      if (failure === 'network') throw new Error('offline');
+      const response = new Response(
+        failure === 'empty' ? '<html>Unavailable</html>' : `<script src="${script}"></script>`,
+        {
+          status: failure === 'error' ? 503 : 200,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        },
+      );
+      if (failure === 'redirect') Object.defineProperty(response, 'redirected', { value: true });
+      return response;
+    };
+    context.caches = {
+      open: async () => ({
+        match: async () => undefined,
+        addAll: async (urls: string[]) => {
+          if (urls.includes(script)) {
+            if (failure === 'asset') throw new Error('boot script missing');
+            events.push('boot');
+          }
+        },
+        put: async (key: string) => {
+          if (failure === 'write') throw new Error('quota');
+          events.push(key);
+        },
+      }),
+    };
+    let install!: Promise<void>;
+    listeners.get('install')!({
+      waitUntil: (work: Promise<void>) => {
+        install = work;
+      },
+    });
+    if (failure === 'none') {
+      await install;
+      assert.deepEqual(events, ['boot', '/app/app-shell', 'activate']);
+    } else {
+      await assert.rejects(install);
+      assert.equal(events.includes('activate'), false, failure);
+      assert.equal(events.includes('/app/app-shell'), false, failure);
+    }
+  }
+});

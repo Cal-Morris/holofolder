@@ -10,7 +10,7 @@ import {
   collectionPicker,
 } from './fixtures';
 import type { Page, Route } from '@playwright/test';
-import { CHECKED_STARTUP_TIMEOUT_MS, CHECKED_STARTUP_TIMEOUT_ERROR } from '../lib/startup-cache-reset';
+import { CHECKED_STARTUP_TIMEOUT_MS } from '../lib/startup-cache-reset';
 import { SERVICE_WORKER_URL } from '../lib/service-worker-registration';
 import type { InventorySnapshot } from '../lib/domain/inventory';
 
@@ -176,7 +176,7 @@ test('fresh storage opens representative owner through actual worker and saves a
 async function seedResetSentinels(page: Page) {
   await page.evaluate(async () => {
     localStorage.setItem('pokemon_collection_snapshot_v1', 'synthetic cached snapshot');
-    // oxlint-disable-next-line react-doctor/auth-token-in-web-storage -- seeds a synthetic Supabase key so the test can prove reset removes it.
+    // oxlint-disable-next-line react-doctor/auth-token-in-web-storage -- seeds a synthetic Supabase key so the test can prove the retry preserves it.
     localStorage.setItem('sb-synthetic-auth-token', 'synthetic credentials');
     await (
       await caches.open('binderdex-v6-shell')
@@ -201,7 +201,7 @@ async function seedResetSentinels(page: Page) {
     db.close();
   });
 }
-async function expectReset(page: Page, { stalledRecords = false } = {}) {
+async function expectSafeRetry(page: Page) {
   expect(
     await page.evaluate(async () => ({
       guard: sessionStorage.getItem('holofolder-startup-reset-v2'),
@@ -210,9 +210,14 @@ async function expectReset(page: Page, { stalledRecords = false } = {}) {
       executable: !!(await caches.match('/app/synthetic-reset-sentinel')),
       unrelated: !!(await caches.match('/unrelated-sentinel')),
     })),
-  ).toEqual({ guard: '1', auth: 'synthetic credentials', snapshot: null, executable: false, unrelated: true });
-  // A held transaction blocks the record deletes until the reload ends it; the fresh read replaces the copy anyway.
-  if (!stalledRecords) expect(await records(page)).not.toContain('synthetic offline data');
+  ).toEqual({
+    guard: '1',
+    auth: 'synthetic credentials',
+    snapshot: 'synthetic cached snapshot',
+    executable: true,
+    unrelated: true,
+  });
+  expect(await records(page)).toContain('synthetic offline data');
 }
 
 // The collection still being set up is not a broken device: the saved view stays and nothing is reset.
@@ -250,7 +255,7 @@ test('a collection still being set up keeps the saved view, resets nothing and r
 });
 
 for (const stage of ['queue', 'metadata', 'save'] as const)
-  test(`online stalled ${stage} transaction gets one bounded reset and fresh startup`, async ({ page }) => {
+  test(`online stalled ${stage} transaction gets one bounded retry and fresh startup`, async ({ page }) => {
     test.setTimeout(CHECKED_STARTUP_TIMEOUT_MS + 45_000);
     await page.goto(entry);
     await ready(page);
@@ -279,7 +284,7 @@ for (const stage of ['queue', 'metadata', 'save'] as const)
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-synthetic-storage-held', stage);
     await ready(page, CHECKED_STARTUP_TIMEOUT_MS + 10_000);
-    await expectReset(page, { stalledRecords: true });
+    await expectSafeRetry(page);
     const rows = await records(page);
     expect(
       rows.find((r): r is { snapshot: InventorySnapshot } => !!r && typeof r === 'object' && 'snapshot' in r)?.snapshot,
@@ -386,4 +391,29 @@ test('a stalled account check keeps the saved view past the startup deadline wit
   await expect(page.getByText('Showing what was last saved on this device')).toBeVisible();
   await expect(page.getByRole('alert').filter({ hasText: 'Could not open storage:' })).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem('holofolder-startup-reset-v2'))).toBeNull();
+});
+
+test('a failed shell download leaves the previous offline cache intact', async ({ page, context }) => {
+  // Use a page without automatic worker registration so the failed install is observable.
+  await context.route('**/app/worker-probe', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Worker probe</title>' }),
+  );
+  await context.route('**/app/app-shell', (route) => route.fulfill({ status: 503, body: 'Temporary outage' }));
+  await page.goto('/app/worker-probe');
+  const state = await page.evaluate(async (url) => {
+    const old = await caches.open('binderdex-v5-shell');
+    await old.put('/app/app-shell', new Response('previous shell'));
+    const registration = await navigator.serviceWorker.register(url, { scope: '/app' });
+    const installing = registration.installing;
+    if (!installing) throw new Error('Expected a new install');
+    return new Promise<string>((resolve) => {
+      const check = () => {
+        if (installing.state === 'redundant' || installing.state === 'activated') resolve(installing.state);
+      };
+      installing.addEventListener('statechange', check);
+      check();
+    });
+  }, SERVICE_WORKER_URL);
+  expect(state).toBe('redundant');
+  expect(await page.evaluate(async () => (await caches.match('/app/app-shell'))?.text())).toBe('previous shell');
 });

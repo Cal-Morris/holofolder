@@ -165,8 +165,6 @@ test('a stale complete read cannot settle or roll back an acknowledged save; a l
 });
 for (const change of ['signout', 'account', 'owner'] as const)
   test(`${change} teardown during in-flight command retains lease and rejects late response`, async ({ page }) => {
-    // The new synthetic owner has no harness storage, so its startup fails; keep the one-time cache reset from deleting the record under test.
-    if (change === 'owner') await page.addInitScript(() => sessionStorage.setItem('holofolder-startup-reset-v2', '1'));
     let release!: () => void, started!: () => void, delivered!: () => void;
     const barrier = new Promise<void>((yes) => {
         release = yes;
@@ -221,7 +219,7 @@ for (const change of ['signout', 'account', 'owner'] as const)
     // The same account's token refresh is a benign recheck: the open scope stays current until the check proves
     // the owner changed, and a reply inside that window is accepted. Release only once the new owner is established.
     if (change === 'owner')
-      await expect(page.getByRole('alert').filter({ hasText: 'Could not open storage' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: "Your cards couldn't be loaded" })).toBeVisible();
     release();
     await replied;
     for (let check = 0; check < 5; check++) {
