@@ -50,7 +50,7 @@ async function fakeCamera(
         w.TextDetector = class {
           async detect() {
             w.__scanReads = (w.__scanReads as number) + 1;
-            const text = String(w.__scanText ?? '');
+            const text = typeof w.__scanText === 'string' ? w.__scanText : '';
             return text ? [{ rawValue: text }] : [];
           }
         };
@@ -245,6 +245,42 @@ test.describe('Show mode: scan a card into the deal checker', () => {
     await screenshot(harness, 'scan-offline-type');
     await page.context().setOffline(false);
   });
+
+  for (const action of ['Close scanner', 'Type instead'] as const) {
+    test(`${action} escapes a stalled lookup without opening a late deal`, async ({ harness }) => {
+      const { page } = harness;
+      await fakeCamera(page);
+      await seed(harness);
+      const dialog = await openScanner(harness);
+      await setCardText(page, 'Charizard ex 006/165');
+      // Hold the synthetic lookup until the user has returned to the finder.
+      const release = Promise.withResolvers<void>();
+      await page.route(
+        '**/app/api/tcg-card-search?*',
+        async (route) => {
+          await release.promise;
+          await route.fulfill({ json: { cards: MOCK_CARDS } });
+        },
+        { times: 1 },
+      );
+      const lookup = page.waitForRequest((request) => request.url().includes('/tcg-card-search?q=charizard'));
+      await scanner(harness).getByRole('button', { name: 'Read card' }).click();
+      const request = await lookup;
+      const aborted = page.waitForEvent('requestfailed', (lost) => lost === request);
+      try {
+        await scanner(harness).getByRole('button', { name: action, exact: true }).click();
+        await expect(scanner(harness)).toHaveCount(0);
+        await expect(dialog).toBeVisible();
+        if (action === 'Type instead') await expect(dialog.getByRole('searchbox')).toBeFocused();
+      } finally {
+        release.resolve();
+      }
+      await aborted;
+      await dialog.getByRole('searchbox').fill('Pikachu');
+      await expect(dialog.getByTestId('quick-card-check')).toHaveCount(0);
+      await expect(dialog.getByRole('searchbox')).toHaveValue('Pikachu');
+    });
+  }
 
   test('with the camera off, it says why and Type instead goes back to search', async ({ harness }) => {
     const { page } = harness;

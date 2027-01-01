@@ -38,11 +38,17 @@ export function lookupPokemon(id: number) {
   return entry ? { id: entry.id, name: formatPokemonDisplayName(entry.name) } : null;
 }
 
+function lookupSignal(signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(15_000);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
 export async function searchCards(
   query: string,
   isOnline: boolean,
   getOfflineCards: () => Promise<SearchCardResult[]>,
   includeNonPokemon = false,
+  signal?: AbortSignal,
 ) {
   const onDevice = async () => searchOfflineCards(await getOfflineCards().catch(() => []), query);
   if (!query) return { cards: [] as SearchCardResult[], offline: !isOnline };
@@ -51,11 +57,13 @@ export async function searchCards(
   try {
     const response = await fetch(
       `/app/api/tcg-card-search?q=${encodeURIComponent(query.toLowerCase())}${includeNonPokemon ? '&includeNonPokemon=1' : ''}`,
+      { signal: lookupSignal(signal) },
     );
     if (!response.ok) throw new Error(`Card search failed (${response.status})`);
     const payload = (await response.json()) as { cards?: SearchCardResult[] };
     return { cards: Array.isArray(payload?.cards) ? payload.cards : [], offline: false };
   } catch {
+    signal?.throwIfAborted();
     return { cards: await onDevice(), offline: true };
   }
 }
@@ -65,6 +73,7 @@ export async function resolvePictureCandidates(
   matches: readonly PictureMatch[],
   collected: readonly string[],
   getOfflineCards: () => Promise<SearchCardResult[]>,
+  signal?: AbortSignal,
 ): Promise<PictureCandidate[]> {
   const ordered = orderByLanguage(
     matches,
@@ -81,7 +90,7 @@ export async function resolvePictureCandidates(
       return response.json() as Promise<{ cards?: SearchCardResult[] }>;
     };
     const lookups = [...ids].map(([language, list]) =>
-      fetch(`/app/api/tcg-card-search?ids=${list.join(',')}&language=${language}`)
+      fetch(`/app/api/tcg-card-search?ids=${list.join(',')}&language=${language}`, { signal: lookupSignal(signal) })
         .then(read)
         .then((payload) => {
           for (const card of payload.cards ?? []) found.set(key(card.id, language), card);
@@ -89,6 +98,7 @@ export async function resolvePictureCandidates(
     );
     await Promise.all(lookups);
   } catch {
+    signal?.throwIfAborted();
     for (const card of await getOfflineCards().catch(() => [])) {
       found.set(key(card.id, card.language), card);
       if (!found.has(key(card.id, 'en'))) found.set(key(card.id, 'en'), card);

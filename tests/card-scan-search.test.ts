@@ -1,7 +1,7 @@
 import { afterEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { extractCardTextSignals } from '../lib/card-scan-text';
-import { identifyPocketCrop } from '../lib/card-scan-search';
+import { identifyPocketCrop, searchCards, resolvePictureCandidates } from '../lib/card-scan-search';
 import type { SearchCardResult } from '../lib/pokemon-card-browse';
 
 // Synthetic test cards, not real catalog data.
@@ -134,4 +134,38 @@ describe('identifyPocketCrop', () => {
       assert.deepEqual(found.candidates, [MEW]);
     });
   });
+});
+
+describe('cancelling a stalled card lookup', () => {
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  for (const method of ['picture', 'text']) {
+    test(`${method} aborts the active fetch without triggering a cache lookup`, async () => {
+      const controller = new AbortController();
+      let cacheReads = 0;
+      const offline = async () => {
+        cacheReads += 1;
+        return [PIKACHU_A];
+      };
+      globalThis.fetch = ((_: unknown, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          const signal = init?.signal;
+          assert.ok(signal);
+          signal.addEventListener('abort', () => reject(new DOMException('Cancelled', 'AbortError')), { once: true });
+        })) as typeof fetch;
+      const pending =
+        method === 'text'
+          ? searchCards('Pikachu 025/165', true, offline, false, controller.signal)
+          : resolvePictureCandidates(
+              [{ id: PIKACHU_A.id, language: 'en', score: 0.9 }],
+              ['en'],
+              offline,
+              controller.signal,
+            );
+      controller.abort();
+      await assert.rejects(pending, { name: 'AbortError' });
+      assert.equal(cacheReads, 0);
+    });
+  }
 });

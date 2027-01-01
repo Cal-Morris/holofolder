@@ -285,7 +285,7 @@ function startWorker() {
 
 const ONLINE_LANGUAGES = ['en', 'ja'];
 
-async function matchCardPictureOnline(blob: Blob): Promise<PictureScan | null> {
+async function matchCardPictureOnline(blob: Blob, signal?: AbortSignal): Promise<PictureScan | null> {
   if (!navigator.onLine) return null;
   try {
     const languages = pictureIndexLanguages(collectedLanguages, ONLINE_LANGUAGES).join(',');
@@ -293,7 +293,7 @@ async function matchCardPictureOnline(blob: Blob): Promise<PictureScan | null> {
       method: 'POST',
       body: blob,
       headers: { 'Content-Type': blob.type || 'image/jpeg' },
-      signal: AbortSignal.timeout(15_000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const { matches, ms } = (await response.json()) as {
@@ -317,9 +317,9 @@ export interface PictureScan {
  * The closest cards to a crop (data URL or image): on this device when the scanner is downloaded, else from the
  * server matcher when online (the same model and index, so the same matches), else null.
  */
-export async function matchCardPicture(image: string | Blob): Promise<PictureScan | null> {
+export async function matchCardPicture(image: string | Blob, signal?: AbortSignal): Promise<PictureScan | null> {
   const blob = typeof image === 'string' ? await (await fetch(image)).blob() : image;
-  if (!(await startWorker()) || lifecycle.kind !== 'ready') return matchCardPictureOnline(blob);
+  if (!(await startWorker()) || lifecycle.kind !== 'ready') return matchCardPictureOnline(blob, signal);
   const { worker } = lifecycle;
   // One crop at a time: the WASM session runs one inference at a time anyway.
   const run = queue.then(
