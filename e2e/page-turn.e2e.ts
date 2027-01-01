@@ -33,6 +33,55 @@ test.describe('binder page turn', () => {
     await expect(input).toHaveValue(max!);
   });
 
+  test('Escape discards the draft and arrows stay in the page field', async ({ harness }) => {
+    const { page } = harness;
+    const input = page.getByRole('spinbutton', { name: 'Binder page number' });
+    await input.fill('3');
+    await input.press('Enter');
+    const third = page.locator('button[data-dex-id="33"]').first();
+    await expect(third).toBeVisible();
+    await input.fill('7');
+    await input.press('ArrowLeft');
+    await expect(input).toHaveValue('7');
+    await input.press('Escape');
+    await expect(input).toHaveValue('3');
+    for (const draft of ['2.9', '1e2', '0']) {
+      await input.fill(draft);
+      await input.press('Enter');
+      await expect(input).toHaveValue('3');
+    }
+    await expect(third).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(input).toHaveValue('4');
+  });
+
+  test('Quick mode owns arrows and jump keys even when the dialog itself has focus', async ({ harness }) => {
+    const { page } = harness;
+    const input = page.getByRole('spinbutton', { name: 'Binder page number' });
+    await input.fill('3');
+    await input.press('Enter');
+    await expect(page.locator('button[data-dex-id="33"]').first()).toBeVisible();
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog', { name: 'Quick mode' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('searchbox').press('ArrowRight');
+    await dialog.dispatchEvent('keydown', {
+      key: 'n',
+      bubbles: true,
+      cancelable: true,
+    });
+    await dialog.dispatchEvent('keydown', {
+      key: 'N',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(input).toHaveValue('3');
+    await expect(harness.dialogs()).toHaveCount(0);
+  });
+
   test.describe('desktop page number spinner', () => {
     test.use({ isMobile: false, hasTouch: false });
 

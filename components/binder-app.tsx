@@ -52,11 +52,13 @@ import type { StorageMenuAction } from '@/components/collection-navigation/stora
 import type { PokemonSearchResultMeta } from '@/components/pokemon-search';
 import {
   closeAllOverlays,
+  hasOpenOverlays,
   runAfterOverlayHistory,
   useOpenOverlayCount,
   useOverlay,
   useSwipeToDismiss,
 } from '@/hooks/use-overlay';
+import { binderShortcut, parseBinderPage } from '@/lib/binder-keyboard';
 import { inferCardFinish } from '@/lib/pokemon-card-browse';
 import {
   getCardPriceKey,
@@ -2487,27 +2489,16 @@ function BinderAppSurface(props: BinderAppProps) {
   const canGoToNextVisiblePage = (pendingPages.at(-1) ?? lastVisibleBinderPageNumber) < totalBinderPages;
 
   const commitPageInput = useCallback(
-    (value = pageInputValue) => {
-      const trimmedValue = value.trim();
-
-      if (!trimmedValue) {
+    (value: string) => {
+      const parsedPage = parseBinderPage(value, totalBinderPages);
+      if (parsedPage === null) {
         setPageInputValue(String(currentBinderPage));
         return;
       }
-
-      const parsedPage = Number.parseInt(trimmedValue, 10);
-      if (!Number.isInteger(parsedPage) || parsedPage < 1 || parsedPage > totalBinderPages) {
-        setPageInputValue(String(currentBinderPage));
-        return;
-      }
-
-      if (parsedPage === currentBinderPage) {
-        setPageInputValue(String(currentBinderPage));
-      }
-
+      setPageInputValue(String(parsedPage));
       navigateToPage(parsedPage, parsedPage > currentBinderPage ? 'left' : 'right');
     },
-    [currentBinderPage, navigateToPage, pageInputValue, totalBinderPages],
+    [currentBinderPage, navigateToPage, totalBinderPages],
   );
 
   const handleSetGlobalBinderColor = useCallback(
@@ -2827,29 +2818,6 @@ function BinderAppSurface(props: BinderAppProps) {
   const handleJumpToPreviousNeeded = useCallback(() => {
     handleJumpBetweenTargets('prev');
   }, [handleJumpBetweenTargets]);
-
-  const onJumpKey = useEffectEvent((event: KeyboardEvent) => {
-    if (isSearchOpen) return;
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-
-    const target = event.target as HTMLElement | null;
-    if (target?.isContentEditable) return;
-    if (target && ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)) return;
-
-    if (event.key.toLowerCase() === 'n') {
-      event.preventDefault();
-      if (event.shiftKey) {
-        handleJumpToPreviousNeeded();
-      } else {
-        handleJumpToNextNeeded();
-      }
-    }
-  });
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => onJumpKey(event);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
 
   const handleSlotClick = (pokemon: { id: number; name: string }) => {
     if (isSwiping || didSwipe()) return;
@@ -4057,25 +4025,34 @@ function BinderAppSurface(props: BinderAppProps) {
     });
 
   const onPageKey = useEffectEvent((e: KeyboardEvent) => {
-    // A focused control that handled the key (the 3D view turns its own pages) wins.
-    if (isSearchOpen || e.defaultPrevented) return;
-    if (e.key === 'ArrowLeft') {
-      if (isSpreadLayout) {
-        goToPrevSpread();
-      } else {
-        goToPrevPage();
-      }
-    }
-    if (e.key === 'ArrowRight') {
-      if (isSpreadLayout) {
-        goToNextSpread();
-      } else {
-        goToNextPage();
-      }
-    }
+    if (isSearchOpen || isQuickModeOpen || e.defaultPrevented || e.isComposing) return;
     if (e.key === 'Escape') {
       setSelectedPokemon(null);
       setLongPressedPokemon(null);
+      return;
+    }
+    const blocked =
+      activeMainView !== 'binder' ||
+      shownDimension !== '2d' ||
+      Boolean(browserSurface && !nativeBinderOpen) ||
+      hasOpenOverlays();
+    switch (binderShortcut(e, blocked)) {
+      case 'previous-page':
+        if (isSpreadLayout) goToPrevSpread();
+        else goToPrevPage();
+        break;
+      case 'next-page':
+        if (isSpreadLayout) goToNextSpread();
+        else goToNextPage();
+        break;
+      case 'previous-needed':
+        e.preventDefault();
+        handleJumpToPreviousNeeded();
+        break;
+      case 'next-needed':
+        e.preventDefault();
+        handleJumpToNextNeeded();
+        break;
     }
   });
   useEffect(() => {
