@@ -138,19 +138,26 @@ export function summarizeShowSession(
   };
 }
 
-/** Splits a bundle's total across its cards in proportion to market price (evenly when none is priced). */
-export function splitBundlePrice(total: number, marketPrices: ReadonlyArray<number | null>): number[] {
-  if (marketPrices.length === 0) return [];
-  const known = marketPrices.map((price) => (typeof price === 'number' && price > 0 ? price : 0));
-  const knownTotal = known.reduce((sum, price) => sum + price, 0);
-  const raw =
-    knownTotal > 0 && known.every((price) => price > 0)
-      ? known.map((price) => (total * price) / knownTotal)
-      : marketPrices.map(() => total / marketPrices.length);
-  const rounded = raw.map(round);
-  // Put any rounding remainder on the last card so the parts add up to the total.
-  rounded[rounded.length - 1] = round(
-    rounded[rounded.length - 1] + (total - rounded.reduce((sum, price) => sum + price, 0)),
+/** Split by market value, or evenly if any card is unpriced. Round cumulative shares so no line absorbs a negative remainder. */
+export function splitBundlePrice(
+  total: number,
+  marketPrices: ReadonlyArray<number | null>,
+  currency = 'GBP',
+): number[] {
+  const scale = currency === 'JPY' ? 1 : 100;
+  const units = Math.round(total * scale);
+  const weighted = marketPrices.every(
+    (price): price is number => price !== null && Number.isFinite(price) && price > 0,
   );
-  return rounded;
+  const weights = weighted ? marketPrices : marketPrices.map(() => 1);
+  const sum = weights.reduce((a, b) => a + b, 0);
+  let cumulative = 0;
+  let allocated = 0;
+  return weights.map((weight) => {
+    cumulative += weight;
+    const target = Math.round(units * (cumulative / sum));
+    const share = target - allocated;
+    allocated = target;
+    return share / scale;
+  });
 }
