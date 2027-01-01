@@ -123,3 +123,30 @@ test('reviewed aliases cannot cross language, finish or an ambiguous printing fa
   );
   assert.throws(() => readImportLookups({ lookups: [{ ...exact, tcgplayerId: '42' }] }), /namespace/);
 });
+
+test('localised names and sets retain their script, including Japanese voicing marks', () => {
+  for (const [language, name, other] of [
+    ['ja', 'ピカチュウ', 'ミュウ'],
+    ['ja', 'ピカチュウ', 'ヒカチュウ'],
+    ['ko', '피카츄', '뮤'],
+    ['en', 'Nidoran♀', 'Nidoran♂'],
+  ] as const) {
+    const row = { ...lookup, language, cardName: name };
+    const local = { ...candidate, language, name, englishName: 'Pikachu' };
+    assert.equal(cardOf(resolveImportLookup(row, [{ ...local, name: other }])), undefined);
+    assert.equal(cardOf(resolveImportLookup({ ...row, cardName: name.normalize('NFD') }, [local])), local.id);
+    assert.equal(cardOf(resolveImportLookup({ ...row, cardName: 'Pikáchu' }, [local])), local.id);
+    assert.deepEqual(
+      matchImportSets(
+        [
+          { id: 'one', name },
+          { id: 'two', name: other },
+        ],
+        name,
+      ),
+      ['one'],
+    );
+  }
+  assert.deepEqual(matchImportSets([{ id: 'one', name: '---' }], '...'), []);
+  assert.equal(cardOf(resolveImportLookup({ ...lookup, cardName: '...' }, [{ ...candidate, name: '?' }])), undefined);
+});

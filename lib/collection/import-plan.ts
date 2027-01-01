@@ -2,6 +2,10 @@
 // and the intents go through the device queue like every other binder edit. Each raw card fills the open binder's empty
 // pocket made for it (filling a matching want), else gets a new pocket at the end. A second copy of a card the binder
 // already holds, and every graded copy, is added to the collection without a pocket.
+import type { SlotCommandSink } from '@/lib/binder-slot-editing';
+import type { CollectionNavigationScope } from '@/lib/collection-navigation';
+import type { ImportRow } from '@/lib/collection-import';
+import type { ImportResolution } from '@/lib/collection-import-resolve';
 import type { CardFinish, CardLanguage } from '@/lib/domain/cards';
 import type { InventoryCommand } from '@/lib/domain/inventory-commands';
 import type { GradingRecord, InventoryCatalogResolver, InventorySnapshot } from '@/lib/domain/inventory';
@@ -18,6 +22,32 @@ export interface ImportCopy {
   finish: CardFinish;
   grading: GradingRecord | null;
 }
+// Count only matched rows. Check the whole quantity before allocating any copies from that row.
+export function resolveImportRows(rows: readonly ImportRow[], resolved: ReadonlyMap<string, ImportResolution>) {
+  const copies: ImportCopy[] = [];
+  const skipped: { row: ImportRow; reason: string }[] = [];
+  for (const row of rows) {
+    const result = row.lookup ? resolved.get(JSON.stringify(row.lookup)) : undefined;
+    if (row.problem || !row.lookup || !result || 'problem' in result) {
+      skipped.push({
+        row,
+        reason: row.problem ?? (result && 'problem' in result ? result.problem : 'Not looked up.'),
+      });
+      continue;
+    }
+    if (copies.length + row.quantity > 5000)
+      throw new Error('That’s more than 5,000 cards. Split the file and import it in parts.');
+    for (let n = 0; n < row.quantity; n++)
+      copies.push({
+        card: result.card,
+        language: row.lookup.language,
+        finish: result.finish,
+        grading: row.grading,
+      });
+  }
+  return { copies, skipped };
+}
+
 export interface ImportPlan {
   intents: Extract<SlotOfflineIntent, { kind: 'inventory' }>[];
   filled: number;
@@ -148,4 +178,42 @@ export function planImport({
     state = projectSlotIntent(state, intent, resolve);
   }
   return plan;
+}
+
+export interface PendingImport {
+  scope: CollectionNavigationScope;
+  collectionId: string;
+  intents: ImportPlan['intents'];
+  accepted: number;
+}
+
+/** Keep the original operation and copy IDs even when local acceptance could not be confirmed. */
+export async function enqueueImport(
+  pending: PendingImport,
+  scope: CollectionNavigationScope,
+  receive: SlotCommandSink,
+  selected: InventoryCatalogResolver,
+) {
+  if (
+    pending.scope.sessionId !== scope.sessionId ||
+    pending.scope.accountUserId !== scope.accountUserId ||
+    pending.scope.ownerUserId !== scope.ownerUserId
+  )
+    throw new Error('inactive-or-unavailable-session');
+  let accepted = pending.accepted;
+  for (const [index, intent] of pending.intents.entries()) {
+    try {
+      // oxlint-disable-next-line react-doctor/async-await-in-loop -- each batch depends on its predecessor
+      const receipt = await receive(
+        { scope: { ownerUserId: scope.ownerUserId, collectionId: pending.collectionId, slotId: null }, intent },
+        selected,
+      );
+      if (receipt?.status !== 'saved-on-device' || receipt.operationId !== intent.request.operationId)
+        throw new Error('invalid-local-acceptance');
+      accepted += intent.request.commands.length;
+    } catch (error) {
+      return { error, remaining: { ...pending, accepted, intents: pending.intents.slice(index) } };
+    }
+  }
+  return null;
 }
