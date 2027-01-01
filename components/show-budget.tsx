@@ -25,7 +25,7 @@ export default function ShowBudget({
   // oxlint-disable-next-line react-doctor/no-derived-useState -- draft currency for the edit form, seeded from the prop on purpose
   const [chosenCurrency, setChosenCurrency] = useState(currency);
   const summary = budget ? summarizeShowBudget(budget, session) : null;
-  const amount = parseAskingPrice(input);
+  const amount = parseAskingPrice(input, chosenCurrency);
   if (compact && !budget) return null;
   return (
     <section
@@ -65,7 +65,8 @@ export default function ShowBudget({
                   Spending limit
                   <input
                     aria-label="Spending limit"
-                    inputMode="decimal"
+                    inputMode={chosenCurrency === 'JPY' ? 'numeric' : 'decimal'}
+                    aria-invalid={Boolean(input && !amount)}
                     value={input}
                     onChange={(event) => setInput(event.target.value)}
                     className="border-border bg-background mt-1 h-11 w-full rounded-lg border px-2 text-base"
@@ -85,6 +86,13 @@ export default function ShowBudget({
                   </Select>
                 </label>
               </div>
+              {input && !amount && (
+                <p role="status" className="text-destructive text-sm">
+                  {chosenCurrency === 'JPY'
+                    ? 'Enter a positive whole yen amount.'
+                    : 'Enter a positive amount with up to two decimal places.'}
+                </p>
+              )}
               <button
                 type="submit"
                 disabled={!amount}

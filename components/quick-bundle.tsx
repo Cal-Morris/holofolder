@@ -68,7 +68,7 @@ export default function QuickBundle({
   );
   const moneyCurrency = entries[0]?.currency ?? currency;
   const money = useCallback((amount: number) => formatMoney(amount, moneyCurrency), [moneyCurrency]);
-  const askingTotal = parseAskingPrice(input);
+  const askingTotal = parseAskingPrice(input, moneyCurrency);
   const [now, setNow] = useState(() => Date.now());
   const native = Boolean(nativeConsumer);
   useEffect(() => {
@@ -329,7 +329,7 @@ export default function QuickBundle({
           emptyText={verdictEmptyText}
         />
         {!nativeConsumer && budgetKey && <ShowBudget compact storageKey={budgetKey} currency={moneyCurrency} />}
-        <DealPriceInput value={input} onChange={setInput} label="Bundle price" />
+        <DealPriceInput currency={moneyCurrency} value={input} onChange={setInput} label="Bundle price" />
         <BundleBought
           {...{ tally, entries: pricedEntries, total: askingTotal, currency: moneyCurrency }}
           onLogged={onClear}

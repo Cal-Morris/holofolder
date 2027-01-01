@@ -249,7 +249,7 @@ export default function QuickCardCheck({
     currentSavedDeal ?? (savedDeal && (savedDeal.card.finish ?? 'normal') === finish ? savedDeal : undefined);
   const [editedInput, setInput] = useState<string | null>(null);
   const input = revisitAskingInput(initialOffer, moneyCurrency, editedInput);
-  const askingPrice = parseAskingPrice(input);
+  const askingPrice = parseAskingPrice(input, moneyCurrency);
   const deal =
     premium && askingPrice && market
       ? checkDeal({
@@ -607,8 +607,12 @@ export default function QuickCardCheck({
         )}
         {/* Show is about the asking price: the field is ready to type in as soon as the card opens. */}
         {premium && (
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- deliberate: in Show mode the asking-price field is the whole point of the sheet
-          <DealPriceInput value={input} onChange={setInput} autoFocus={showTools && !(nativeConsumer && readOnly)} />
+          <DealPriceInput
+            currency={moneyCurrency}
+            value={input}
+            onChange={setInput}
+            focusOnOpen={showTools && !(nativeConsumer && readOnly)}
+          />
         )}
         {(showTools || !readOnly) && (
           <div

@@ -130,3 +130,57 @@ test('complete-only bundle comparison retains repeated selections and refuses un
   }
   assert.equal(checkBundle([], 5, undefined, true).deal, null);
 });
+
+describe('prices typed or pasted into Show', () => {
+  test('accepts decimal comma, supported currency symbols and grouped prices without losing precision', () => {
+    for (const value of [
+      '1234.56',
+      '1234,56',
+      '1,234.56',
+      '1.234,56',
+      '1 234,56',
+      '1\u00a0234.56',
+      '1\u202f234,56',
+      '€1.234,56',
+      '1.234,56 €',
+    ]) {
+      assert.equal(parseAskingPrice(value, 'EUR'), 1234.56, value);
+    }
+    assert.equal(parseAskingPrice(' $1,234,567.89 ', 'USD'), 1234567.89);
+    assert.equal(parseAskingPrice('£.50'), 0.5);
+    assert.equal(parseAskingPrice(',5'), 0.5);
+    assert.equal(parseAskingPrice('9,999,999,999.99'), 9999999999.99);
+  });
+  test('rejects signs, malformed groupings, truncated decimals and out-of-range amounts', () => {
+    for (const value of [
+      '-50',
+      '−5',
+      '(5)',
+      '1,2,3',
+      '-£2',
+      '1.2.3',
+      '0.001',
+      '1.234',
+      '0,001',
+      '0.00',
+      '12,34.56',
+      '1.234,567',
+      '2,',
+      '1.',
+      '1e6',
+      'GBP 3',
+      '£4£',
+      '1 2',
+      '10000000000',
+      '1'.repeat(400),
+      '$6',
+      '€6',
+    ]) {
+      assert.equal(parseAskingPrice(value), null, value);
+    }
+  });
+  test('yen allows whole units only', () => {
+    assert.equal(parseAskingPrice('¥1,234', 'JPY'), 1234);
+    for (const value of ['0.5', '1.00', '1,25', '1.234,56']) assert.equal(parseAskingPrice(value, 'JPY'), null);
+  });
+});
