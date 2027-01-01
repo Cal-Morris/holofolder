@@ -50,7 +50,7 @@ async function fakeCamera(
         w.TextDetector = class {
           async detect() {
             w.__scanReads = (w.__scanReads as number) + 1;
-            const text = String(w.__scanText ?? '');
+            const text = typeof w.__scanText === 'string' ? w.__scanText : '';
             return text ? [{ rawValue: text }] : [];
           }
         };

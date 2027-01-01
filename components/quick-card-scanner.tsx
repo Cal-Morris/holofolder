@@ -301,7 +301,10 @@ function QuickCardScannerCamera({
         () =>
           new Promise<string>((resolve, reject) => {
             const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result));
+            reader.onload = () => {
+              if (typeof reader.result === 'string') resolve(reader.result);
+              else reject(new Error('The photo could not be read.'));
+            };
             reader.onerror = () => reject(reader.error);
             reader.readAsDataURL(file);
           }),
@@ -328,7 +331,7 @@ function QuickCardScannerCamera({
           <OverlayCloseButton
             label="Close scanner"
             onClick={closeSafely}
-            className="h-12 w-12 bg-white/10 hover:bg-white/10 disabled:opacity-40"
+            className="h-12 w-12 bg-white/10 hover:bg-white/10"
             iconClassName="h-5 w-5"
           />
         </div>
@@ -375,7 +378,7 @@ function QuickCardScannerCamera({
             <button
               type="button"
               onClick={typeInstead}
-              className="flex h-14 shrink-0 items-center gap-2 rounded-2xl border border-white/20 px-4 text-sm font-semibold disabled:opacity-40"
+              className="flex h-14 shrink-0 items-center gap-2 rounded-2xl border border-white/20 px-4 text-sm font-semibold"
             >
               <Keyboard className="h-4 w-4" aria-hidden />
               Type instead
