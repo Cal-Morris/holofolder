@@ -21,6 +21,13 @@ export interface CardScanResult {
   pictureUnavailable?: boolean;
 }
 
+/** Review preselects a lone candidate. Only pass one through when the scanner actually matched it. */
+export function scanReviewCandidates({ outcome, candidates, suggested }: CardScanResult) {
+  if (suggested && candidates?.length) return candidates;
+  if (outcome.kind === 'match') return [outcome.card];
+  return candidates && candidates.length > 1 ? candidates : [];
+}
+
 export type CardScanSession =
   | { kind: 'idle'; problem: string | null }
   /** Reading frame `frame` of `frames` (3 from the camera, 1 from a chosen photo). */

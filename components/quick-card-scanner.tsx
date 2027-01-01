@@ -21,6 +21,7 @@ import {
   cardScanStatus,
   cardScanTransition,
   pictureScanResult,
+  scanReviewCandidates,
   type CardScanResult,
 } from '@/lib/card-scan-session';
 import { confidentPicture, decidePictureScan } from '@/lib/card-picture-match';
@@ -127,10 +128,19 @@ function NativeQuickCardScanner({
       onResult={(result) => {
         if (!alive.current) return;
         const capture = captured.current ?? captureScanDestination(admission.snapshot, admission.view);
-        const candidates = result.candidates ?? (result.outcome.kind === 'match' ? [result.outcome.card] : []);
+        const candidates = scanReviewCandidates(result);
         setReview({
           capture,
-          cells: [{ index: 0, slotId: null, occupied: true, candidates, suggested: result.suggested }],
+          cells: [
+            {
+              index: 0,
+              slotId: null,
+              occupied: true,
+              candidates,
+              query: result.outcome.query,
+              suggested: result.suggested,
+            },
+          ],
         });
       }}
     />

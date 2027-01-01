@@ -58,6 +58,14 @@ describe('identifyPocketCrop', () => {
     assert.deepEqual(found.candidates, [PIKACHU_B]);
   });
 
+  test('an offline search that relaxed the set total cannot preselect the wrong printing', async () => {
+    globalThis.fetch = (async () => {
+      throw new TypeError('offline');
+    }) as unknown as typeof fetch;
+    const found = await identifyPocketCrop('crop', async () => [PIKACHU_A], { recognize: readText('Pikachu 025/102') });
+    assert.deepEqual(found, { candidates: [], query: 'Pikachu' });
+  });
+
   test('an unreadable or failing pocket is left for the user, without throwing', async () => {
     serve([PIKACHU_A]);
     assert.deepEqual(await identifyPocketCrop('crop', noOfflineCards, { recognize: async () => null }), {

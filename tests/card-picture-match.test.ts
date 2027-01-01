@@ -187,6 +187,14 @@ describe('decidePictureScan', () => {
     assert.deepEqual(decidePictureScan(pictures(MEW), read('')), { kind: 'choose', candidates: [] });
   });
 
+  test('a confident picture cannot override a contradictory collector number or set total', () => {
+    const sure = { id: PIKACHU_1.id, language: 'en', score: 0.8 };
+    for (const text of ['Pikachu 025/165', 'Pikachu 026/102']) {
+      assert.deepEqual(decidePictureScan(pictures(PIKACHU_1), read(text), sure), { kind: 'choose', candidates: [] });
+      assert.equal(decidePictureScan(pictures(PIKACHU_1, MEW), read(text), sure).kind, 'choose');
+    }
+  });
+
   test('pre-selects a sure top picture as a suggestion, the other pictures behind it', () => {
     const scored: PictureCandidate[] = [MEW, EEVEE, SNORLAX].map((c, i) => ({ card: c, score: [0.82, 0.78, 0.7][i] }));
     const sure = confidentPicture(scored.map(({ card, score }) => ({ id: card.id, language: 'en', score })));
