@@ -34,14 +34,15 @@ export function readImportLookups(body: unknown): ImportLookup[] {
   });
 }
 
-/** Lowercase words without accents, punctuation or "&", so "Pokémon GO" = "Pokemon GO" and "S&V—151" = "s and v 151". */
+/** Fold Latin accents, but keep Japanese voicing marks and compose Hangul again after decomposing accents. */
 export function importNameKey(value: string) {
   return value
     .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+    .normalize('NFC')
     .toLowerCase()
     .replaceAll('&', ' and ')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}♀♂]+/gu, ' ')
     .trim();
 }
 const SERIES_PREFIX =
@@ -77,8 +78,10 @@ export function matchImportSets(sets: readonly { id: string; name: string }[], s
   const keys = new Map<string, string[]>();
   for (const set of sets) {
     const key = importNameKey(set.name);
+    if (!key) continue;
     keys.set(key, [...new Set([...(keys.get(key) ?? []), set.id])]);
   }
+  if (!importNameKey(setName)) return [];
   if (sets.some((set) => set.id === setName.trim())) return [setName.trim()];
   const base = importNameKey(setName.replace(/^[a-z]{1,5}\d{0,3}[a-z]?\s*:\s*/i, ''));
   const promo = PROMO_SETS[/^(.+?) (?:black star )?promos?(?: cards)?$/.exec(base)?.[1] ?? ''];
@@ -101,6 +104,7 @@ export function matchImportSets(sets: readonly { id: string; name: string }[], s
 function namesAgree(file: string, catalogue: string) {
   const a = importNameKey(file.replace(/\s+-\s+[a-z]*\d+\s*\/\s*[a-z]*\d+$/i, '')),
     b = importNameKey(catalogue);
+  if (!a || !b) return false;
   return a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `);
 }
 
