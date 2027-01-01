@@ -14,11 +14,15 @@ cases=(
   'offline acceptance, reload, 503'
   'one field finds Pokémon, cards and destinations'
   'native event review, exact durable lost-reply retry'
-  'native-page-turn-images.e2e.ts'
+  'native page turns paint warmed pocket images'
+  'offline status leaves binder navigation and Search controls clear'
+  'binder pockets allow intentional pinch zoom'
+  'Escape discards the draft and arrows stay in the page field'
+  'Quick mode owns arrows and jump keys'
 )
 pattern=$(IFS='|'; echo "${cases[*]}")
 bun --no-env-file run test:e2e --project=browser-390x844 --retries=0 --forbid-only --reporter=line,json \
-  --grep "$pattern" e2e/{native-production-bootstrap,binder-creation,slot-durable-session,quick-mode,native-recovery,native-page-turn-images}.e2e.ts
+  --grep "$pattern" e2e/{native-production-bootstrap,binder-creation,slot-durable-session,quick-mode,native-recovery,native-page-turn-images,top-banner,ios-focus-zoom,page-turn}.e2e.ts
 
 python3 - "$report" "${cases[@]}" <<'PY'
 import json, sys
