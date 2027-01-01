@@ -16,6 +16,7 @@ test('returning collectors below the cap get a comparison and opt out', () => {
   const form = new FormData();
   form.set('subject', message.subject);
   form.set('body', message.text);
+  assert.doesNotMatch(composeOffer(form)?.text ?? '', /you opted in/i);
   assert.ok(composeOffer(form)?.text.endsWith('/feedback/unsubscribe?token='));
 });
 

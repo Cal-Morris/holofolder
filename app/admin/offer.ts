@@ -37,7 +37,7 @@ You can compare plans in Settings under Plan at https://holofolder.com/app. Mont
 
 export const footer = `Cal at Holo Folder
 
-You opted in to personalised Holo Folder emails. Unsubscribe at https://holofolder.com/app/feedback/unsubscribe?token=`;
+Unsubscribe from Holo Folder offers at https://holofolder.com/app/feedback/unsubscribe?token=`;
 
 export function composeOffer(form: FormData) {
   const subject = form.get('subject');

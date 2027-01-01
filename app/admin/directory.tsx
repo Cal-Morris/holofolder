@@ -7,7 +7,7 @@ const groups = [
   ['all', 'All collectors', Users],
   ['week', 'Edited in 7 days', Activity],
   ['limit', 'At free limit', BookOpen],
-  ['ready', 'Offer eligible', Mail],
+  ['ready', 'Opted in', Mail],
 ] as const;
 
 export default function Directory({ rows, details }: { rows: Account[]; details: Record<string, ReactNode> }) {
@@ -89,7 +89,7 @@ export default function Directory({ rows, details }: { rows: Account[]; details:
                   <span className="text-muted-foreground text-xs">
                     {r.plan}
                     {atLimit(r) ? ' · At limit' : ''}
-                    {r.eligible ? ' · Offer eligible' : ''}
+                    {r.eligible ? ' · Opted in' : ''}
                   </span>
                 </span>
               </span>
