@@ -1,8 +1,8 @@
-import { Mail } from 'lucide-react';
+import MailEditor from './mail-editor';
 import Library from './library';
 import Directory from './directory';
 import { ukDate, type Account } from './growth';
-import { Button } from '@/components/ui/button';
+
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchAllRows } from '@/lib/supabase/fetch-all-rows';
 import Composer from './composer';
@@ -31,14 +31,8 @@ function Person({ row: r }: { row: Account }) {
             Joined {ukDate(r.joined, false)} · {r.week} edits in 7 days · {r.days} active days (30d)
           </p>
         </div>
-        {r.email && (
-          <Button asChild variant="outline" className="min-h-11">
-            <a href={`mailto:${r.email.split('@').map(encodeURIComponent).join('@')}`} aria-label={`Email ${r.email}`}>
-              <Mail aria-hidden="true" /> Email
-            </a>
-          </Button>
-        )}
       </div>
+      <MailEditor key={r.email} email={r.email} />
       {r.manual_status === 'Opted in' || r.manual_status === 'No personalised opt-in' ? (
         <Composer
           email={r.email}
