@@ -64,7 +64,7 @@ test.describe('binder page turn', () => {
     await page.keyboard.press('Control+k');
     const dialog = page.getByRole('dialog', { name: 'Quick mode' });
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('searchbox').press('ArrowRight');
+    await dialog.getByRole('textbox').press('ArrowRight');
     await dialog.dispatchEvent('keydown', {
       key: 'n',
       bubbles: true,
