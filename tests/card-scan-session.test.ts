@@ -5,6 +5,7 @@ import {
   cardScanStatus,
   cardScanTransition,
   pictureScanResult,
+  scanReviewCandidates,
   type CardScanEvent,
   type CardScanSession,
 } from '@/lib/card-scan-session';
@@ -147,4 +148,19 @@ describe('picture or text path', () => {
     assert.deepEqual(unread.outcome, { kind: 'unread', query: '' });
     assert.equal(pictureScanResult({ kind: 'choose', candidates: [] }, read, flags), null);
   });
+});
+
+test('single-card review respects ambiguous reads and only preselects the resolved printing', () => {
+  const first = card('1'),
+    second = card('2');
+  const base = { readerUnavailable: false, offline: true };
+  const choose = { kind: 'choose' as const, query: 'Pikachu 25/102' };
+  assert.deepEqual(scanReviewCandidates({ ...base, outcome: choose, candidates: [first] }), []);
+  assert.deepEqual(scanReviewCandidates({ ...base, outcome: choose, candidates: [first, second] }), [first, second]);
+  const match = { kind: 'match' as const, query: choose.query, pokemon: { id: 25, name: 'Pikachu' }, card: second };
+  assert.deepEqual(scanReviewCandidates({ ...base, outcome: match, candidates: [first, second] }), [second]);
+  assert.deepEqual(scanReviewCandidates({ ...base, outcome: match, candidates: [second, first], suggested: true }), [
+    second,
+    first,
+  ]);
 });

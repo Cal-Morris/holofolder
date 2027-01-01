@@ -94,7 +94,7 @@ test("asks to choose when the set total can't separate two printings", () => {
 test('a single name-and-number match opens even without the total', () => {
   const read = {
     ...readScannedCard(extractCardTextSignals('Charizard\n4/102')),
-    number: { number: '4', total: '120' },
+    number: { number: '4', total: null },
   };
   const outcome = decideScanOutcome([CHARIZARD_BASE, CHARIZARD_151], read, lookup);
   assert.equal(outcome.kind === 'match' && outcome.card.id, 'base1-4');
@@ -113,4 +113,13 @@ test('nothing readable, or nothing found, falls back to typing', () => {
     kind: 'unread',
     query: '6/165',
   });
+});
+
+test('a lone hit must not override a scanned total, even when the catalogue total is missing', () => {
+  const read = readScannedCard(extractCardTextSignals('Charizard ex 006/165'));
+  for (const officialCardCount of [197, undefined]) {
+    const candidate = { ...CHARIZARD_OBF, set: { ...CHARIZARD_OBF.set, officialCardCount } };
+    assert.deepEqual(decideScanOutcome([candidate], read, lookup), { kind: 'choose', query: 'Charizard 6/165' });
+  }
+  assert.equal(decideScanOutcome([CHARIZARD_151, { ...CHARIZARD_151, id: 'alt-006' }], read, lookup).kind, 'choose');
 });

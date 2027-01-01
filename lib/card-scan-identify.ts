@@ -167,7 +167,7 @@ interface RankedScanCandidate {
 export function rankScanCandidates(cards: readonly SearchCardResult[], read: ScannedCardRead): RankedScanCandidate[] {
   const nameTokens = read.pokemon ? scanWords(read.pokemon.name) : [];
   const wantNumber = read.number ? normalizeLocalId(read.number.number) : null;
-  const wantTotal = read.number?.total ? Number.parseInt(read.number.total, 10) : null;
+  const wantTotal = read.number?.total ? Number(read.number.total) : null;
   return cards
     .flatMap((card) => {
       const cardWords = scanWords(card.name);
@@ -193,7 +193,7 @@ export function rankScanCandidates(cards: readonly SearchCardResult[], read: Sca
 
 /**
  * Opens a card only when there's no doubt: its name and number both match, and either the set total
- * matches too or it's the only card with that name and number. Anything less lands in the typed search.
+ * matches too or no total was read and only one card matches. Anything less lands in the typed search.
  */
 export function decideScanOutcome(
   cards: readonly SearchCardResult[],
@@ -204,7 +204,7 @@ export function decideScanOutcome(
   const ranked = rankScanCandidates(cards, read);
   const strong = ranked.filter((entry) => entry.nameHit && entry.numberHit);
   const exact = strong.filter((entry) => entry.totalHit);
-  const pick = exact.length === 1 ? exact[0] : exact.length === 0 && strong.length === 1 ? strong[0] : null;
+  const pick = exact.length === 1 ? exact[0] : !read.number?.total && strong.length === 1 ? strong[0] : null;
   if (!pick) return { kind: ranked.length > 0 || read.pokemon ? 'choose' : 'unread', query: read.query };
   const dexId = pick.card.dexIds?.find((id) => id === read.pokemon?.id) ?? pick.card.dexIds?.[0] ?? read.pokemon?.id;
   const pokemon = (dexId !== undefined ? lookupPokemon(dexId) : null) ??

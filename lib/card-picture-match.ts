@@ -183,7 +183,8 @@ export function decidePictureScan<T extends PictureAgreementCard = SearchCardRes
   const ordered = [...top.filter((entry) => entry.score > 0), ...top.filter((entry) => entry.score === 0)];
   const candidates = ordered.slice(0, PICTURE_CHOICES).map((entry) => entry.card);
   const sure = confident && pictures.find((p) => p.card.id === confident.id && p.score === confident.score)?.card;
-  if (sure)
+  // A high visual score cannot overrule a full collector number from a different printing.
+  if (sure && (!read.number?.total || pictureReadAgreement(sure, read).fullNumber))
     return {
       kind: 'suggest',
       card: sure,
