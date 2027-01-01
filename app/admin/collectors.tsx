@@ -5,7 +5,7 @@ import { ukDate, type Account } from './growth';
 import { Button } from '@/components/ui/button';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchAllRows } from '@/lib/supabase/fetch-all-rows';
-import { offerFor } from './offer';
+import { footer, offerFor } from './offer';
 import { sendOffer } from './send';
 
 const labels: Record<string, string> = {
@@ -56,16 +56,42 @@ function Person({ row: r }: { row: Account }) {
         </div>
         <div>
           <h3 className="mb-2 font-semibold">Personalised offer</h3>
-          {r.contacted ? (
+          {r.contacted && (
             <p>
-              {r.template} · {new Date(r.contacted).toLocaleDateString('en-GB')} ·{' '}
-              {r.accepted ? 'Accepted by Resend' : 'Unconfirmed, check Resend'}
+              Last offer · {ukDate(r.contacted)} UK · {r.accepted ? 'Accepted by Resend' : 'Unconfirmed, check Resend'}
             </p>
-          ) : r.eligible ? (
-            <form className="space-y-3" action={sendOffer.bind(null, r.user_id, r.email, r.binders, r.allowance)}>
-              <h3 className="font-semibold">{offer.subject}</h3>
-              <p className="wrap-anywhere whitespace-pre-line">{offer.text}[personal link]</p>
-              <Button disabled={!enabled}>Send to this collector</Button>
+          )}
+          {r.eligible ? (
+            <form
+              className="space-y-3"
+              action={sendOffer.bind(null, r.user_id, r.email, r.binders, r.allowance, r.plan, r.contacted)}
+              key={r.contacted ?? 'first'}
+            >
+              <label className="block">
+                Subject
+                <input
+                  name="subject"
+                  required
+                  maxLength={150}
+                  defaultValue={offer.subject}
+                  className="border-input bg-background mt-1 w-full rounded-xl border p-3 text-base"
+                />
+              </label>
+              <p>Hi,</p>
+              <label className="block">
+                Offer
+                <textarea
+                  name="body"
+                  required
+                  maxLength={3000}
+                  rows={7}
+                  defaultValue={offer.text}
+                  placeholder="Write your offer and its terms"
+                  className="border-input bg-background mt-1 w-full rounded-xl border p-3 text-base"
+                />
+              </label>
+              <p className="text-muted-foreground wrap-anywhere whitespace-pre-line">{footer}[personal link]</p>
+              <Button disabled={!enabled}>{r.contacted ? 'Send another offer' : 'Send offer'}</Button>
               {!enabled && <p>Sending requires production email credentials.</p>}
             </form>
           ) : (
