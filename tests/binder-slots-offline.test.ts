@@ -959,3 +959,52 @@ test('unknown conflict may explicitly retry only its unchanged original operatio
   );
   assert.deepEqual((await q.read()).pending[0].intent, intent());
 });
+
+test('Show tally and binder intent commit once together or both roll back on a failed write', async () => {
+  const { showPurchaseStore } = await import('@/lib/show-purchase-sync');
+  const db = createMemoryStore();
+  const original = createSlotOfflineQueue(db, scope);
+  await original.saveSnapshot(await complete(snapshot()));
+  const tally = showPurchaseStore(db, scope.accountId, scope.ownerUserId);
+  const change = {
+    purchases: [
+      {
+        id: 'p',
+        cardId: 'card',
+        cardName: 'Card',
+        at: Date.now(),
+        currency: 'GBP',
+        price: 5,
+        marketPrice: null,
+        finish: 'normal',
+        language: 'en',
+      },
+    ],
+  };
+  const failed = createSlotOfflineQueue(
+    {
+      ...db,
+      async updateMany(keys, transform) {
+        const before = await db.getMany(keys);
+        const result = transform(Object.fromEntries(keys.map((k, i) => [k, before[i]])));
+        assert.deepEqual(
+          result.writes.map(([k]) => k),
+          [offlineScopeKey(scope), tally.key],
+        );
+        throw new Error('quota');
+      },
+    },
+    scope,
+  );
+  const submit = (queue: typeof original) =>
+    queue.enqueue(intent(), catalog, undefined, undefined, undefined, [], change);
+  await assert.rejects(submit(failed), /quota/);
+  assert.deepEqual((await original.read()).pending, []);
+  assert.equal(await db.get(tally.key), undefined);
+  await submit(original);
+  await submit(original);
+  assert.equal((await original.read()).pending.length, 1);
+  const saved = await tally.read(Date.now());
+  assert.deepEqual(saved.session.purchases, change.purchases);
+  assert.equal(saved.queue.length, 1);
+});

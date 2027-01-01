@@ -1,7 +1,7 @@
 'use client';
 
 // Show mode's Bought on native storage: one queued inventory edit adds every card (placed where wanted, else
-// unassigned, lib/collection/show-bought.ts), then the purchases go on the show tally. Undo reverses both.
+// unassigned, lib/collection/show-bought.ts) in the same transaction as the tally. Undo reverses both.
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { isCardFinish, isCardLanguage } from '@/lib/domain/cards';
 import { matchesCatalogCardId } from '@/lib/card-catalog';
@@ -11,7 +11,8 @@ import type { NativeConsumerBinding } from '@/lib/collection/native-card-consume
 import type { SlotOfflineIntent } from '@/lib/collection/slot-optimistic';
 import type { InventorySnapshot } from '@/lib/domain/inventory';
 import type { SearchCardResult } from '@/lib/pokemon-card-browse';
-import type { ShowPurchase } from '@/lib/show-session';
+import { notifyShowChange } from '@/hooks/use-show-session';
+import { trackGoogleEvent } from '@/lib/google-analytics';
 import type { BoughtEntry, ShowTally } from '@/components/show-bought';
 
 type Acquire = NonNullable<NativeConsumerBinding['acquire']>;
@@ -44,19 +45,12 @@ const draft = (
   intent,
 });
 
-export function useShowBought(
-  acquire: Acquire | undefined,
-  tally: {
-    logPurchases: (purchases: Array<Omit<ShowPurchase, 'id' | 'at'>>) => string[];
-    removePurchases: (ids: readonly string[]) => void;
-  },
-): ShowTally {
+export function useShowBought(acquire: Acquire | undefined): ShowTally {
   // The binding is rebuilt every render; Bought always uses the latest one.
   const acquireRef = useRef(acquire);
   useLayoutEffect(() => {
     acquireRef.current = acquire;
   });
-  const { logPurchases, removePurchases } = tally;
   return useMemo<ShowTally>(
     () => ({
       async buy(entries: BoughtEntry[]) {
@@ -77,13 +71,21 @@ export function useShowBought(
           })),
           context: admission.context(),
         });
-        await admission.receive(draft(admission.snapshot, plan.intent), selected);
-        // Only once the cards are saved on this device does the tally get the purchases.
-        const ids = logPurchases(entries.map(({ card: _card, ...purchase }) => purchase));
+        const at = Date.now();
+        const purchases = entries.map(({ card: _card, ...purchase }) => ({ ...purchase, id: crypto.randomUUID(), at }));
+        await admission.receive({ ...draft(admission.snapshot, plan.intent), showChange: { purchases } }, selected);
+        notifyShowChange();
+        trackGoogleEvent('show_purchase_logged', { count: purchases.length });
         return {
           added: describeBoughtPlacements(plan.placements),
           async undo() {
             const again = admitted(acquireRef.current);
+            if (
+              again.read.scope.sessionId !== admission.read.scope.sessionId ||
+              again.read.scope.accountUserId !== admission.read.scope.accountUserId ||
+              again.snapshot.ownerUserId !== admission.snapshot.ownerUserId
+            )
+              throw new Error('collection-changed');
             const intents = planBoughtUndo({
               snapshot: again.snapshot,
               placements: plan.placements,
@@ -92,14 +94,15 @@ export function useShowBought(
             });
             for (const intent of intents) {
               if (intent.kind === 'creation' || intent.kind === 'raw-restore') continue;
+              const showChange = intent === intents[0] ? { remove: purchases.map((p) => p.id) } : undefined;
               // oxlint-disable-next-line react-doctor/async-await-in-loop -- the restore is planned on the removal, so they queue in order
-              await again.receive(draft(again.snapshot, intent), selected);
+              await again.receive({ ...draft(again.snapshot, intent), showChange }, selected);
+              if (showChange) notifyShowChange();
             }
-            removePurchases(ids);
           },
         };
       },
     }),
-    [logPurchases, removePurchases],
+    [],
   );
 }

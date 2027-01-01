@@ -2,11 +2,15 @@
 // Every purchase or undo goes into a local queue first; a sync pushes the queue (inserts are idempotent on
 // (owner_user_id, client_id), so a retry or a second tab can't duplicate a purchase), then pulls the
 // account's purchases for the current show so the tally survives a reinstall and the shared partner sees it.
-import { SHOW_SESSION_MAX_AGE_MS, type ShowPurchase, type ShowSession } from './show-session';
-
-export const SHOW_PURCHASE_QUEUE_KEY = 'binderdex:show-purchase-queue:v1';
-/** Plenty for any show; keeps a device that never signs in from growing the queue forever. */
-export const SHOW_PURCHASE_QUEUE_LIMIT = 500;
+import {
+  SHOW_SESSION_MAX_AGE_MS,
+  addShowPurchase,
+  parseShowSession,
+  removeShowPurchases,
+  type ShowPurchase,
+  type ShowSession,
+} from './show-session';
+import type { AtomicOfflineStore } from './offline-store/kv';
 
 export type ShowPurchaseOp = { op: 'add'; purchase: ShowPurchase } | { op: 'remove'; id: string };
 
@@ -42,16 +46,6 @@ const isOp = (value: unknown): value is ShowPurchaseOp => {
   );
 };
 
-export function parseShowPurchaseQueue(raw: string | null | undefined): ShowPurchaseOp[] {
-  if (!raw) return [];
-  try {
-    const value = JSON.parse(raw);
-    return Array.isArray(value) ? value.filter(isOp) : [];
-  } catch {
-    return [];
-  }
-}
-
 const opId = (op: ShowPurchaseOp) => (op.op === 'add' ? op.purchase.id : op.id);
 const opIds = (queue: readonly ShowPurchaseOp[], kind: ShowPurchaseOp['op']) =>
   queue.flatMap((op) => (op.op === kind ? [opId(op)] : []));
@@ -60,18 +54,13 @@ export function queueShowPurchaseAdds(
   queue: readonly ShowPurchaseOp[],
   purchases: readonly ShowPurchase[],
 ): ShowPurchaseOp[] {
-  return [...queue, ...purchases.map((purchase) => ({ op: 'add' as const, purchase }))].slice(
-    -SHOW_PURCHASE_QUEUE_LIMIT,
-  );
+  return [...queue, ...purchases.map((purchase) => ({ op: 'add' as const, purchase }))];
 }
 
-/** Undo: a purchase that never reached the account is simply dropped from the queue; otherwise it's deleted there. */
+// A queued insert may already have reached the account. Keep a delete even when its acknowledgement was lost.
 export function queueShowPurchaseRemovals(queue: readonly ShowPurchaseOp[], ids: readonly string[]): ShowPurchaseOp[] {
-  const unsent = new Set(opIds(queue, 'add'));
   const drop = new Set(ids);
-  const kept = queue.filter((op) => !(op.op === 'add' && drop.has(op.purchase.id)));
-  const removals = ids.flatMap((id) => (unsent.has(id) ? [] : [{ op: 'remove' as const, id }]));
-  return [...kept, ...removals].slice(-SHOW_PURCHASE_QUEUE_LIMIT);
+  return [...queue.filter((op) => !drop.has(opId(op))), ...Array.from(drop, (id) => ({ op: 'remove' as const, id }))];
 }
 
 /** Drops exactly the ops a sync sent, keeping anything queued while it ran. */
@@ -174,12 +163,48 @@ export interface ShowPurchaseRemote {
   listSince(sinceIso: string): Promise<Array<Partial<Record<keyof ShowPurchaseRow, unknown>>>>;
 }
 
-export interface ShowPurchaseStore {
-  readQueue(): ShowPurchaseOp[];
-  writeQueue(queue: ShowPurchaseOp[]): void;
-  readSession(now: number): ShowSession;
-  writeSession(session: ShowSession): void;
+export type ShowPurchaseChange = { purchases: ShowPurchase[] } | { remove: string[] };
+export type ShowRecord = { session: ShowSession; queue: ShowPurchaseOp[] };
+
+// The old device-global keys have no trustworthy owner. Never infer one from whoever next signs in.
+export function showRecordKey(accountId: string, ownerUserId: string) {
+  if (!accountId || !ownerUserId) throw new Error('missing-show-scope');
+  return 'show-purchases:v2:' + JSON.stringify([accountId, ownerUserId]);
 }
+
+export function readShowRecord(raw: unknown, now: number): ShowRecord {
+  if (raw === undefined) return { session: { startedAt: now, purchases: [] }, queue: [] };
+  const record = raw as ShowRecord;
+  if (!Array.isArray(record?.queue) || !record.queue.every(isOp) || !Array.isArray(record.session?.purchases))
+    throw new Error('invalid-show-record');
+  return { queue: record.queue, session: parseShowSession(JSON.stringify(record.session), now) };
+}
+
+export function changeShowRecord(raw: unknown, change: ShowPurchaseChange, now: number): ShowRecord {
+  const { session, queue } = readShowRecord(raw, now);
+  if ('remove' in change)
+    return {
+      session: removeShowPurchases(session, change.remove),
+      queue: queueShowPurchaseRemovals(queue, change.remove),
+    };
+  return {
+    session: change.purchases.reduce((next, p) => addShowPurchase(next, p, now), session),
+    queue: queueShowPurchaseAdds(queue, change.purchases),
+  };
+}
+
+export function showPurchaseStore(db: AtomicOfflineStore, accountId: string, ownerUserId: string) {
+  const key = showRecordKey(accountId, ownerUserId);
+  return {
+    key,
+    ownerUserId,
+    read: async (now: number) => readShowRecord(await db.get(key), now),
+    update: (now: number, transform: (current: ShowRecord) => ShowRecord) =>
+      db.update(key, (raw) => transform(readShowRecord(raw, now))),
+  };
+}
+
+export type ShowPurchaseStore = ReturnType<typeof showPurchaseStore>;
 
 export interface ShowPurchaseSyncResult {
   pushed: number;
@@ -195,34 +220,49 @@ export interface ShowPurchaseSyncResult {
 export async function syncShowPurchases({
   remote,
   store,
-  ownerUserId,
   now = Date.now(),
+  active = () => true,
 }: {
   remote: ShowPurchaseRemote;
   store: ShowPurchaseStore;
-  ownerUserId: string;
   now?: number;
+  active?: () => boolean;
 }): Promise<ShowPurchaseSyncResult> {
-  const sent = store.readQueue();
+  const check = () => {
+    if (!active()) throw new Error('inactive-show-session');
+  };
+  const { queue: sent, session } = await store.read(now);
   const adds = sent.flatMap((op) => (op.op === 'add' ? [op.purchase] : []));
-  const removals = [...new Set(sent.flatMap((op) => (op.op === 'remove' ? [op.id] : [])))];
-  if (adds.length > 0) await remote.insert(adds.map((purchase) => toShowPurchaseRow(purchase, ownerUserId)));
-  if (removals.length > 0) await remote.remove(removals);
-  if (sent.length > 0) store.writeQueue(withoutSentOps(store.readQueue(), sent));
-
-  const since = showSyncWindowStart(store.readSession(now), now);
+  const removals = opIds(sent, 'remove');
+  check();
+  if (adds.length) await remote.insert(adds.map((purchase) => toShowPurchaseRow(purchase, store.ownerUserId)));
+  check();
+  if (removals.length) await remote.remove(removals);
+  check();
+  // A failed pull must not replay a confirmed purchase that a partner has since undone.
+  if (sent.length) {
+    await store.update(now, (current) => {
+      check();
+      return { ...current, queue: withoutSentOps(current.queue, sent) };
+    });
+  }
+  check();
+  const since = showSyncWindowStart(session, now);
   const rows = await remote.listSince(new Date(since).toISOString());
-  const pulled = rows.map(fromShowPurchaseRow).filter((purchase): purchase is ShowPurchase => purchase !== null);
-  // Re-read: a purchase may have been logged while the requests were in flight.
-  const session = store.readSession(now);
-  const next = reconcileShowSession(
-    session,
-    pulled,
-    store.readQueue(),
-    since,
-    new Set(adds.map((purchase) => purchase.id)),
-  );
-  const changed = !sameShowPurchases(session, next);
-  if (changed) store.writeSession(next);
+  const pulled = rows.map((row) => {
+    const purchase = fromShowPurchaseRow(row);
+    if (!purchase || row.owner_user_id !== store.ownerUserId) throw new Error('invalid-show-pull');
+    return purchase;
+  });
+  let changed = false;
+  // Re-read in the commit transaction. Another tab may have added, undone or cleared since the request started.
+  await store.update(now, (current) => {
+    check();
+    const { queue } = current;
+    const cutoff = showSyncWindowStart(current.session, now);
+    const next = reconcileShowSession(current.session, pulled, queue, cutoff, new Set(adds.map((p) => p.id)));
+    changed = !sameShowPurchases(current.session, next);
+    return { queue, session: next };
+  });
   return { pushed: adds.length, removed: removals.length, pulled: pulled.length, changed };
 }

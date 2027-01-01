@@ -786,6 +786,7 @@ function ScopedBrowserSession({
       undefined,
       valid,
       pickedCard ? [pickedCard] : undefined,
+      draft.showChange,
     );
   };
 

@@ -7,6 +7,7 @@ import { parseSlotIntent, projectSlotIntent, type SlotOfflineIntent } from '@/li
 /** Shared private draft sink for picker and layout preparation, not a transport or acceptance receipt. */
 export interface StagedSlotCommandIntent {
   /** Normalized selected printing facts, never a resolver or remote authority. */
+  showChange?: import('./show-purchase-sync').ShowPurchaseChange;
   localCatalog?: readonly import('@/lib/domain/inventory-browse').InventoryCatalogEvidence[];
   scope: { ownerUserId: string; collectionId: string; slotId: string | null };
   intent: Exclude<SlotOfflineIntent, { kind: 'creation' | 'raw-restore' }>;

@@ -2,7 +2,6 @@
 // A session starts on the first purchase and quietly resets once it is older than a day of show-going,
 // so the next show starts from zero without a "clear" step. Amounts are in the display currency at the time.
 
-export const SHOW_SESSION_KEY = 'binderdex:show-session:v1';
 export const SHOW_SESSION_EVENT = 'binderdex:show-session';
 export const SHOW_SESSION_MAX_AGE_MS = 18 * 60 * 60 * 1000;
 
