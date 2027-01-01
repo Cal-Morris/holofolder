@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from '@/components/ui/toast';
 import { getOfflineStore } from '@/lib/offline-store/kv';
 import { SHOW_SESSION_EVENT, clearedShowSession, emptyShowSession, type ShowSession } from '@/lib/show-session';
@@ -10,7 +10,7 @@ import type { CollectionNavigationScope } from '@/lib/collection-navigation';
 const empty = emptyShowSession(0);
 const refreshEvent = 'binderdex:show-refresh';
 export const ShowSessionContext = createContext({ session: empty, clear: () => {} });
-export const useShowSession = () => useContext(ShowSessionContext);
+export const useShowSession = () => use(ShowSessionContext);
 
 // Notifications carry no purchase data. Only local edits trigger an upload, never a remote refresh.
 export function notifyShowChange(remote = false) {
